@@ -90,7 +90,7 @@ class Simulation:
         self.renderer = mujoco.Renderer(self.model)
 
         if self.gui:
-            self.viewer = mujoco.viewer.launch_passive(self.model, self.data, key_callback=self.handle_gui)
+            self.viewer = mujoco.viewer.launch_passive(self.model, self.data)#, key_callback=self.handle_gui)
         
         if self.gravity:
            self.model.opt.gravity = (0, 0, -9.81)
@@ -193,7 +193,49 @@ class Simulation:
 
     # def reset(self, robot_index=1):
         
+    def apply_force(self, link_id, force, position, robot_index=1): # DIFFERENCES: adding torque
+        torque = [0, 0, 0]
+        mujoco.mj_applyFT(self.model, self.data, force, torque,
+                            position, link_id, self.data.qfrc_actuator)
+        # self.data.xfrc_applied[link_id]
+        # self.data.ctrl[link_id] = position
 
+        '''
+        void mj_applyFT(const mjModel* m, mjData* d,
+                 const mjtNum[3] force, const mjtNum[3] torque,
+                 const mjtNum[3] point, int body, mjtNum* qfrc_target);
+
+        This function can be used to apply a Cartesian force and torque to a point
+        on a body, and add the result to the vector mjData.qfrc_applied of all
+        applied forces. Note that the function requires a pointer to this vector,
+        because sometimes we want to add the result to a different vector.
+        '''
+
+    def set_dynamics(self, contact_damping=-1.0, contact_stiffness=-1.0, lateral_friction=1,
+                          spinning_friction=1, rolling_friction=1, restitution=0, robot_index=1):
+        pass
+    def randomize_links(self, mass_bounds, inertia_bounds, robot_index=1):
+        pass
+    def randomize_joints(self, torque_bounds, vel_bounds, robot_index=1):
+        pass
+    def randomize_foot_friction(self, restitution_bounds, lateral_friction_bounds, spinning_friction_bounds,
+                                rolling_friction_bounds, robot_index=1):
+        pass
+    def randomize_floor(self, restitution_bounds, lateral_friction_bounds, spinning_friction_bounds,
+                        rolling_friction_bounds):
+        pass
+    def randomize_terrain(self, terrain_height):
+        pass
+    def set_filter_params(self, cutoff, order, robot_index=1):
+        pass
+    def reset(self, robot_index=1):
+        pass
+    def handle_gui(self):
+        pass
+    def step_pressure_filters(self, robot_index=1):
+        pass
+    def step_cameras(self, robot_index=1):
+        pass
     def step(self):
         # self.handle_gui()
         mujoco.mj_step(self.model, self.data)
@@ -205,9 +247,344 @@ class Simulation:
         for index in self.robot_indexes:
         #     self.step_pressure_filters(index)
             self.step_cameras(index)
+            
+    def set_gravity(self, active):
+        if active:
+            self.model.opt.gravity = [0, 0, -9.81]
+        else:
+            self.model.opt.gravity = [0, 0, 0]
+        '''
+        These are simulation options and do not affect the compilation
+        process in any way; they are simply copied into the low level model.
+        Even though mjOption can be modified by the user at runtime,
+        it is nevertheless a good idea to adjust it properly through the XML.
+        '''
+    def set_robot_pose(self, position, orientation, robot_index=1):
+        print(self.model.names)
+        self.data.joint("floating_base_joint").qpos = position + orientation
+    def reset_simulation(self):     # VSM
+        self.viewer.close()
+        self.viewer = mujoco.viewer.launch_passive(self.model, self.data)
+        self.load_models()
+
+    def reset_robot_pose(self, position, orientation, reset_joints=False, robot_index=1):
+        '''
+        Cartesian position of body frame         (nbody x 3)
+        '''
+        self.data.data.geom_xpos = position
+        
+        '''
+        Cartesian orientation of body frame      (nbody x 4)
+        '''
+        self.data.xquat = orientation
+
+        '''
+        mjtNum* qvel; // velocity (nv x 1)
+        '''
+        self.data.qvel = [0 for i in range(self.model.nv)]
+
+        if reset_joints:
+            # we need to reset all joints to, otherwise they still have velocity
+            for name in self.joints[robot_index]:
+                joint = self.joints[robot_index][name]
+                try:
+                    pos_in_rad = math.radians(self.initial_joint_positions[name])
+                except KeyError:
+                    pos_in_rad = 0
+                '''
+                We nevertheless associate these fields to their corresponding joints,
+                for example through d.joint('foo').qpos and d.joint('foo').qvel,
+                however the size of these arrays would differ between accessors
+                depending on the joint’s type.
+                '''
+                self.data.joint('name').qpos = pos_in_rad
+                self.data.joint('name').qvel = 0
+                joint.reset_position(pos_in_rad, 0)
+                # VSM
+                joint.set_position(pos_in_rad)
+
+    def reset_robot_pose_rpy(self, position, rpy, robot_index=1):
+        pass
+    def get_robot_pose(self, robot_index=1):    # Cartesian position
+        position = self.data.body("base_link").xpos
+        orientation = self.data.body("base_link").xquat
+        position = (position[0], position[0], position[0])
+        orientation = (orientation[0], orientation[1], orientation[2], orientation[3])
+        return position, orientation
+    def get_imu_quaternion(self):
+        _, robot_quat_in_world = self.get_robot_pose()  # Default xpos, maust be correct
+        # change order to transform3d standard
+        robot_quat_in_world = (robot_quat_in_world[3], robot_quat_in_world[0], robot_quat_in_world[1], robot_quat_in_world[2])
+        # get global yaw
+        yrp_world_frame = quat2euler(robot_quat_in_world, axes='szxy')
+        # remove global yaw rotation from roll and pitch
+        yaw_quat = euler2quat(yrp_world_frame[0], 0, 0, axes='szxy')
+        rp = rotate_vector((yrp_world_frame[1], yrp_world_frame[2], 0), qinverse(yaw_quat))
+        # save in correct order
+        rpy = [rp[0], rp[1], 0]
+        # convert to quaternion
+        quat_wxyz = euler2quat(*rpy)
+        # change order to ros standard
+        return quat_wxyz[1], quat_wxyz[2], quat_wxyz[3], quat_wxyz[0]
+
+    def get_frame_world_position(self, frame_id, robot_index=1):
+        return self.data.xpos[frame_id], self.data.xquat[frame_id]
+    def get_robot_pose_rpy(self, robot_index=1):
+        position, robot_quat_in_world = self.get_robot_pose()
+        robot_quat_in_world = (robot_quat_in_world[3], robot_quat_in_world[0], robot_quat_in_world[1], robot_quat_in_world[2])
+        # get global yaw
+        yrp_world_frame = quat2euler(robot_quat_in_world, axes='szxy')
+        rpy = (yrp_world_frame[1], yrp_world_frame[2], yrp_world_frame[0])
+        return position, rpy
+
+    def get_link_pose(self, link_name, robot_index=1):
+        pass
+    def get_robot_velocity(self, robot_index=1):
+        '''
+        3D linear velocity followed by 3D angular velocity
+        '''
+        velocities = self.data.joint("floating_base_joint").qvel
+        linear_v = (velocities[0], velocities[1], velocities[2])
+        angular_v = velocities[3:]
+        return linear_v, angular_v
+
+    def get_joint_names(self, robot_index=1):
+        names = []
+        for name in self.joints[robot_index]:
+            joint = self.joints[robot_index][name]
+            names.append(joint.name)
+        return names
+    
+    def get_joint_position(self, name, robot_index=1):
+        return self.data.joint(name).qpos
+    def get_joint_values(self, joint_names, scaled=False, robot_index=1):
+        pass
+    def get_link_values(self, link_name, robot_index=1):
+        pass
+    def get_base_position_and_orientation(self, robot_index=1):
+        return self.get_robot_pose()
+
+    def get_sensor_force(self, sensor_name, filtered, robot_index=1):
+        pass
+    def get_images_from_cameras(self, robot_index=1):
+        pass
+    def set_joint_position(self, joint_name, position, scaled=False, relative=False, robot_index=1):
+        pass
+    def set_alpha(self, alpha, robot_index=1):
+        pass
+    def reset_joint_to_position(self, joint_name, pos_in_rad, velocity=0, robot_index=1):
+        pass
+    def reset_base_position_and_orientation(self, pos, quat, robot_index=1):
+        pass
+    def reset_base_velocity(self, lin_vel, ang_vel, robot_index=1):
+        pass
+    def reset_joints_to_init_pos(self, robot_index=1):
+        pass
+    def reset_pressure_filters(self, robot_index=1):
+        pass
+    def apply_external_force_to_base(self, force, robot_index=1):
+        pass
+    def apply_external_torque_to_base(self, torque, robot_index=1):
+        pass
+    def convert_radiant_to_scaled(self, joint_name, radiant, robot_index=1):
+        pass
+    def convert_scaled_to_radiant(self, joint_name, scaled, robot_index=1):
+        pass
+
+class Joint:            # PYBULLET VERSION
+    def __init__(self, joint_index, body_index):
+        self.joint_index = joint_index
+        self.body_index = body_index
+        joint_info = p.getJointInfo(self.body_index, self.joint_index)
+        self.name = joint_info[1].decode('utf-8')
+        self.type = joint_info[2]
+        self.max_force = joint_info[10]
+        self.max_velocity = joint_info[11]
+        self.lowerLimit = joint_info[8]
+        self.upperLimit = joint_info[9]
+        self.mid_position = 0.5 * (self.lowerLimit + self.upperLimit)
+        position, velocity, forces, applied_torque = p.getJointState(self.body_index,
+                                                                     self.joint_index)
+        self.state = position, velocity, forces, applied_torque
+
+    def update(self):
+        """
+        Called just once per step to update state from simulation. Improves performance.
+        """
+        position, velocity, forces, applied_torque = p.getJointState(self.body_index,
+                                                                     self.joint_index)
+        self.state = position, velocity, forces, applied_torque
+        return position, velocity, applied_torque
+
+    def reset_position(self, position, velocity):
+        p.resetJointState(self.body_index, self.joint_index, targetValue=position,
+                          targetVelocity=velocity)
+
+    def disable_motor(self):
+        p.setJointMotorControl2(self.body_index, self.joint_index,
+                                controlMode=p.POSITION_CONTROL, targetPosition=0,
+                                targetVelocity=0, positionGain=0.1, velocityGain=0.1, force=0)
+
+    def set_position(self, position, relative=False):
+        # enforce limits
+        if relative:
+            position = position + self.state[0]
+        position = min(self.upperLimit, max(self.lowerLimit, position))
+        p.setJointMotorControl2(self.body_index, self.joint_index,
+                                p.POSITION_CONTROL,
+                                targetPosition=position, force=self.max_force,
+                                maxVelocity=self.max_velocity)
+
+    def set_scaled_position(self, position, relative):
+        self.set_position(self.convert_scaled_to_radiant(position), relative=relative)
+
+    def reset_scaled_position(self, position):
+        # sets position inside limits with a given position values in [-1, 1]
+        self.reset_position(self.convert_scaled_to_radiant(position), 0)
+
+    def get_state(self):
+        return self.state
+
+    def get_position(self):
+        return self.state[0]
+
+    def get_scaled_position(self):
+        return self.convert_radiant_to_scaled(self.state[0])
+
+    def get_velocity(self):
+        return self.state[1]
+
+    def get_scaled_velocity(self):
+        return self.get_velocity() * 0.01
+
+    def get_torque(self):
+        position, velocity, forces, applied_torque = self.state
+        return applied_torque
+
+    def convert_radiant_to_scaled(self, pos):
+        # helper method to convert to scaled position between [-1,1] for this joint using min max scaling
+        return 2 * (pos - self.mid_position) / (self.upperLimit - self.lowerLimit)
+
+    def convert_scaled_to_radiant(self, position):
+        # helper method to convert to scaled position for this joint using min max scaling
+        return position * (self.upperLimit - self.lowerLimit) / 2 + self.mid_position
+    
+# class VirtualCamera:    # PYBULLET VERSION
+#     def __init__(self, name, joint_index, body_index, width=128, height=128, fov=60, near=0.02, far=1):
+#         self.joint_index = joint_index
+#         self.name = name
+#         self.body_index = body_index
+#         self.width = width
+#         self.height = height
+
+#         self.fov = fov
+#         self.aspect = self.width / self.height
+#         self.near = near
+#         self.far = far
+
+#         self.view_matrix = []
+#         self.projection_matrix = []
+#         self.cam_pos = 0
+#         self.cam_quat = 0
+
+#     def pose_update(self, cam_pos, cam_quat):
+#         self.cam_pos = cam_pos
+#         self.cam_quat = cam_quat
+
+#     def get_image(self):
+#         target_vector = [1, 0, 0]
+#         up_vector = [0, 0, 1]
+#         rot_cam_to_world = np.array(p.getMatrixFromQuaternion(self.cam_quat)).reshape((3, 3))
+#         target_vector = rot_cam_to_world.T.dot(np.array(target_vector))
+#         up_vector = rot_cam_to_world.T.dot(np.array(up_vector))
+#         self.view_matrix = p.computeViewMatrix(self.cam_pos, [self.cam_pos[i] + target_vector[i] for i in range(3)], 
+#                                                 [self.cam_pos[i] + up_vector[i] for i in range(3)])
+#         self.projection_matrix = p.computeProjectionMatrixFOV(self.fov, self.aspect, self.near, self.far)
+#         p.removeAllUserDebugItems()   
+#         p.addUserDebugLine(self.cam_pos, [self.cam_pos[i] + target_vector[i] for i in range(3)], lineColorRGB=[0, 1, 0], lineWidth=5)
+#         p.addUserDebugLine(self.cam_pos, [self.cam_pos[i] + up_vector[i] for i in range(3)], lineColorRGB=[1, 0, 0], lineWidth=5)
+
+#         images = p.getCameraImage(self.width,
+#                           self.height,
+#                           self.view_matrix,
+#                           self.projection_matrix,
+#                           shadow=True,
+#                           renderer=p.ER_BULLET_HARDWARE_OPENGL)
+#         rgb = np.reshape(images[2], (self.height, self.width, 4)) #* 1. / 255.
+#         return rgb[:,:,:3]
+    
+# class PressureSensor:   # PYBULLET VERSION
+#     def __init__(self, name, joint_index, body_index, cutoff, order):
+#         self.joint_index = joint_index
+#         self.name = name
+#         self.body_index = body_index
+#         nyq = 240 * 0.5  # nyquist frequency from simulation frequency
+#         normalized_cutoff = cutoff / nyq  # cutoff freq in hz
+#         self.filter_b, self.filter_a = signal.butter(order, normalized_cutoff, btype='low')
+#         self.filter_state = None
+#         self.reset()
+#         self.unfiltered = 0
+#         self.filtered = [0]
+
+#     def reset(self):
+#         self.filter_state = signal.lfilter_zi(self.filter_b, self.filter_a)
+
+#     def filter_step(self, unfiltered=None):
+#         if unfiltered is None:
+#             # self.unfiltered = p.getJointState(self.body_index, self.joint_index)[2][2] * -1
+#             contact_force_sum = np.zeros(3)
+#             contact_force_count = 0
+#             cp = p.getContactPoints(self.body_index)
+#             for ci in cp:
+#                 info = p.getJointInfo(self.body_index, ci[3])
+#                 linkName = info[12].decode("utf-8")
+#                 jointName = info[1].decode("utf-8")
+#                 positionOnB = ci[6]
+#                 contact_normal = ci[7]
+#                 normal_force = ci[9]
+#                 lateral_friction_direction_1 = ci[11]
+#                 lateral_friction_force_1 = ci[10]
+#                 lateral_friction_direction_2 = ci[13]
+#                 lateral_friction_force_2 = ci[12]
+#                 contact_force = normal_force * np.array(contact_normal) \
+#                     + lateral_friction_force_1 * np.array(lateral_friction_direction_1) \
+#                     + lateral_friction_force_2 * np.array(lateral_friction_direction_2)
+#                 if linkName == self.name:
+#                     contact_force_sum += np.array(contact_force)
+#                     contact_force_count += 1
+#             if contact_force_count > 0: contact_force_sum = contact_force_sum / contact_force_count
+#             self.unfiltered = contact_force_sum[2]
+#             self.filtered, self.filter_state = signal.lfilter(self.filter_b, self.filter_a, [self.unfiltered],
+#                                                           zi=self.filter_state)
+
+#     def get_force(self):
+#         return max(self.unfiltered, 0), max(self.filtered[0], 0)
+
+#     def get_value(self, type):
+#         if type == "filtered":
+#             return max(self.filtered[0], 0)
+#         elif type == "raw":
+#             return max(self.unfiltered, 0)
+#         elif type == "binary":
+#             if self.unfiltered > 10:
+#                 return 1
+#             else:
+#                 return 0
+#         else:
+#             print(f"type '{type}' not know")
 
 if __name__ == "__main__":
-    s = Simulation(gui=True, xml_path="/home/user/stellazh_workspace/src/stellazh-description/mjcf/scene.xml")
+    s = Simulation(gui=True, xml_path="/home/ss21mipt/stellazh/stellazh-description/mjcf/scene.xml")
+    iter = 0
     while s.viewer.is_running():
+        if iter % 1000 == 0:
+            s.set_robot_pose([1, iter / 10000, 0.8], [1, 0, 0, 0])
+            position, orientation = s.get_robot_pose()
+            print(f"pos: [{position}], quadrion: [{orientation}]")
+            world_position = s.get_frame_world_position(10, robot_index=1)
+            print(f"0: {world_position[0]}, 1: [{world_position[1]}]")
+            vel = s.get_robot_velocity()
+            print(f"vel: {vel}")
         s.step()
+        iter += 1
     s.viewer.close()
