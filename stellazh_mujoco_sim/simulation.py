@@ -7,6 +7,7 @@ from time import sleep, time
 
 # mujoco
 import mujoco
+import mujoco.viewer
 
 from scipy import signal
 
@@ -49,12 +50,13 @@ class Simulation:
         self.last_step_time = 0
         self.realtime = True #[Sol]
         self.time_multiplier = 0
+        self.step_counter = 0
 
         # config values
         self.start_position = [0, 0, 0.43]
-        self.start_orientation = p.getQuaternionFromEuler((0, 0.25, 0))
-        # Default PARALLEL model for stellazh robot
-        self.start_orientation = p.getQuaternionFromEuler((0, 0.0, 0))
+        # self.start_orientation = p.getQuaternionFromEuler((0, 0.25, 0))
+        # # Default PARALLEL model for stellazh robot
+        # self.start_orientation = p.getQuaternionFromEuler((0, 0.0, 0))
         self.start_position = [0, 0, 0.9]
         # All joints not mentioned in initial_joint_positions will be setted as fully passive later (!)
         self.initial_joint_positions = {
@@ -88,7 +90,7 @@ class Simulation:
         self.renderer = mujoco.Renderer(self.model)
 
         if self.gui:
-            self.viewer = mujoco.viewer.launch_passive(self.model, self.data)
+            self.viewer = mujoco.viewer.launch_passive(self.model, self.data, key_callback=self.handle_gui)
         
         if self.gravity:
            self.model.opt.gravity = (0, 0, -9.81)
@@ -98,7 +100,7 @@ class Simulation:
         # Engine parameters
         # time step should be at 240Hz (due to pyBullet documentation)
         self.timestep = 0.002
-        self.render_fps = 30
+        self.gui_fps = 30
         # standard parameters seem to be best. leave them like they are
         # p.setPhysicsEngineParameter(fixedTimeStep=self.timestep, numSubSteps=1)
         # no real time, as we will publish own clock, but we have option to switch to real_time by waiting
@@ -111,73 +113,73 @@ class Simulation:
     def load_models(self):
         pass
 
-    # def handle_gui(self):
-    #     # get keyboard events if gui is active
-    #     if self.gui:
-    #         # check if simulation should continue currently
-    #         while True:
-    #             # reset if R-key was pressed
-    #             rKey = ord('r')
-    #             # gravity
-    #             nKey = ord('n')
-    #             # real time
-    #             tKey = ord('t')
-    #             # real time factor
-    #             zKey = ord('z')
-    #             # randomize terrain
-    #             fKey = ord('f')
-    #             # pause
-    #             spaceKey = p.B3G_SPACE
-    #             # rotate robot for testing
-    #             jKey = ord('j')
-    #             kKey = ord('k')
-    #             lKey = ord('l')
-    #             # move robot for testing
-    #             qKey = ord('q')
-    #             aKey = ord('a')
-    #             sKey = ord('s')
-    #             dKey = ord('d')
-    #             keys = p.getKeyboardEvents()
-    #             if rKey in keys and keys[rKey] & p.KEY_WAS_TRIGGERED:
-    #                 self.reset()
-    #             if spaceKey in keys and keys[spaceKey] & p.KEY_WAS_TRIGGERED:
-    #                 self.paused = not self.paused
-    #             if nKey in keys and keys[nKey] & p.KEY_WAS_TRIGGERED:
-    #                 self.gravity = not self.gravity
-    #                 self.set_gravity(self.gravity)  
-    #                 print(f"gravity {self.gravity}")
-    #             if tKey in keys and keys[tKey] & p.KEY_WAS_TRIGGERED:
-    #                 self.realtime = not self.realtime
-    #                 print("Realtime is " + str(self.realtime))
-    #             if zKey in keys and keys[zKey] & p.KEY_WAS_TRIGGERED:
-    #                 self.time_multiplier = (self.time_multiplier + 1) % 10
-    #                 print(self.time_multiplier +1)
-    #             if fKey in keys and keys[fKey] & p.KEY_WAS_TRIGGERED:
-    #                 # generate new terrain
-    #                 self.terrain.randomize(self.terrain_height)
-    #             if jKey in keys and keys[jKey] & p.KEY_WAS_TRIGGERED:
-    #                 pos, rpy = self.get_robot_pose_rpy()
-    #                 self.reset_robot_pose_rpy(pos, (rpy[0] + math.radians(30), rpy[1], rpy[2]))
-    #             if kKey in keys and keys[kKey] & p.KEY_WAS_TRIGGERED:
-    #                 pos, rpy = self.get_robot_pose_rpy()
-    #                 self.reset_robot_pose_rpy(pos, (rpy[0], rpy[1] + math.radians(30), rpy[2]))
-    #             if lKey in keys and keys[lKey] & p.KEY_WAS_TRIGGERED:
-    #                 pos, rpy = self.get_robot_pose_rpy()
-    #                 self.reset_robot_pose_rpy(pos, (rpy[0], rpy[1], rpy[2] + math.radians(30)))
-    #             if qKey in keys and keys[qKey] & p.KEY_WAS_TRIGGERED:
-    #                 pos, quat = self.get_robot_pose()
-    #                 self.reset_robot_pose((pos[0] + 0.1, pos[1], pos[2]), quat)
-    #             if aKey in keys and keys[aKey] & p.KEY_WAS_TRIGGERED:
-    #                 pos, quat = self.get_robot_pose()
-    #                 self.reset_robot_pose((pos[0], pos[1] + 0.1, pos[2]), quat)
-    #             if sKey in keys and keys[sKey] & p.KEY_WAS_TRIGGERED:
-    #                 pos, quat = self.get_robot_pose()
-    #                 self.reset_robot_pose((pos[0] - 0.1, pos[1], pos[2]), quat)
-    #             if dKey in keys and keys[dKey] & p.KEY_WAS_TRIGGERED:
-    #                 pos, quat = self.get_robot_pose()
-    #                 self.reset_robot_pose((pos[0], pos[1] - 0.1, pos[2]), quat)
-    #             if not self.paused:
-    #                 break
+    def handle_gui(self, keycode):
+        # get keyboard events if gui is active
+        if self.gui:
+            # check if simulation should continue currently
+            while True:
+                # reset if R-key was pressed
+                rKey = 82
+                # gravity
+                nKey = 78
+                # real time
+                tKey = ord('t')
+                # real time factor
+                zKey = ord('z')
+                # randomize terrain
+                fKey = ord('f')
+                # pause
+                spaceKey = 32
+                # rotate robot for testing
+                jKey = 327
+                kKey = ord('k')
+                lKey = ord('l')
+                # move robot for testing
+                qKey = 328
+                aKey = 324
+                sKey = 322
+                dKey = 326
+                keys = keycode
+                # if rKey in keys and keys[rKey] & p.KEY_WAS_TRIGGERED:
+                #     self.reset()
+                if spaceKey == keys:
+                    self.paused = not self.paused
+                if nKey == keys:
+                    self.gravity = not self.gravity
+                    #self.set_gravity(self.gravity)  
+                    print(f"gravity {self.gravity}")
+                # if tKey in keys and keys[tKey] & p.KEY_WAS_TRIGGERED:
+                #     self.realtime = not self.realtime
+                #     print("Realtime is " + str(self.realtime))
+                # if zKey in keys and keys[zKey] & p.KEY_WAS_TRIGGERED:
+                #     self.time_multiplier = (self.time_multiplier + 1) % 10
+                #     print(self.time_multiplier +1)
+                # if fKey in keys and keys[fKey] & p.KEY_WAS_TRIGGERED:
+                #     # generate new terrain
+                #     self.terrain.randomize(self.terrain_height)
+                # if jKey in keys and keys[jKey] & p.KEY_WAS_TRIGGERED:
+                #     pos, rpy = self.get_robot_pose_rpy()
+                #     self.reset_robot_pose_rpy(pos, (rpy[0] + math.radians(30), rpy[1], rpy[2]))
+                # if kKey in keys and keys[kKey] & p.KEY_WAS_TRIGGERED:
+                #     pos, rpy = self.get_robot_pose_rpy()
+                #     self.reset_robot_pose_rpy(pos, (rpy[0], rpy[1] + math.radians(30), rpy[2]))
+                # if lKey in keys and keys[lKey] & p.KEY_WAS_TRIGGERED:
+                #     pos, rpy = self.get_robot_pose_rpy()
+                #     self.reset_robot_pose_rpy(pos, (rpy[0], rpy[1], rpy[2] + math.radians(30)))
+                # if qKey in keys and keys[qKey] & p.KEY_WAS_TRIGGERED:
+                #     pos, quat = self.get_robot_pose()
+                #     self.reset_robot_pose((pos[0] + 0.1, pos[1], pos[2]), quat)
+                # if aKey in keys and keys[aKey] & p.KEY_WAS_TRIGGERED:
+                #     pos, quat = self.get_robot_pose()
+                #     self.reset_robot_pose((pos[0], pos[1] + 0.1, pos[2]), quat)
+                # if sKey in keys and keys[sKey] & p.KEY_WAS_TRIGGERED:
+                #     pos, quat = self.get_robot_pose()
+                #     self.reset_robot_pose((pos[0] - 0.1, pos[1], pos[2]), quat)
+                # if dKey in keys and keys[dKey] & p.KEY_WAS_TRIGGERED:
+                #     pos, quat = self.get_robot_pose()
+                #     self.reset_robot_pose((pos[0], pos[1] - 0.1, pos[2]), quat)
+                if not self.paused:
+                    break
 
     #         # sleep long enough to run the simulation in real time and not in accelerated speed
     #         if self.realtime:
@@ -196,7 +198,16 @@ class Simulation:
         # self.handle_gui()
         mujoco.mj_step(self.model, self.data)
         if self.gui:
-            self.renderer.update_scene(self.data)
-        # for index in self.robot_indexes:
+            if self.step_counter > 1.0 / self.timestep / self.gui_fps:
+                self.viewer.sync()
+                self.step_counter = 0
+        self.step_counter += 1
+        for index in self.robot_indexes:
         #     self.step_pressure_filters(index)
-        #     self.step_cameras(index)
+            self.step_cameras(index)
+
+if __name__ == "__main__":
+    s = Simulation(gui=True, xml_path="/home/user/stellazh_workspace/src/stellazh-description/mjcf/scene.xml")
+    while s.viewer.is_running():
+        s.step()
+    s.viewer.close()
