@@ -114,12 +114,34 @@ class Simulation:
         # print(self.joints[1]['RShoulderRoll_joint'])
         self.actuators = {1: {mujoco.mj_id2name(self.model, mujoco.mjtObj.mjOBJ_ACTUATOR, i): i 
                                                     for i in range(self.model.nu)} }
-        print(f"bodies: {self.model.nbody}, actuators: {self.model.nu}, joints: {self.model.njnt}")
+        self.sites = {1: {mujoco.mj_id2name(self.model, mujoco.mjtObj.mjOBJ_SITE, i): i 
+                                                    for i in range(self.model.nsite)}}
+
+        print(self.sites[1].keys())
+        for i, name in enumerate(self.sites[1]):
+            if name in ["LLB", "LLF", "LRF", "LRB", "RLB", "RLF", "RRF", "RRB"]:
+                #p.enableJointForceTorqueSensor(robot_index, i)
+                self.pressure_sensors[name] = PressureSensor(self.model, self.data, name.lower(), i, 1, 10, 5)
+                # self.pressure_sensors[name].filter_step()
+        print(f"num_of_sensors: {len(self.pressure_sensors)}")
+        print(f"bodies: {self.model.nbody}, actuators: {self.model.nu}, joints: {self.model.njnt}, geoms: {self.model.ngeom}")
+        for i, elem in enumerate(self.model.geom_bodyid):
+            print(f"geom_num: {i}, {mujoco.mj_id2name(self.model, mujoco.mjtObj.mjOBJ_BODY, elem)}")
+        # print(self.model.geom_bodyid)
+            # print(mujoco.mj_id2name(self.model, mujoco.mjtObj.mjOBJ_GEOM, i))
+
+        # self.data.site("LLB").qvel
 
         self.load_models()
 
     def load_models(self):
         pass
+
+    def pressure_sens(self):
+        # pass
+        for i, name in enumerate(self.pressure_sensors):
+            # print(f'-----------------{name}-----------------')
+            self.pressure_sensors[name].filter_step()
 
     def handle_gui(self, keycode):
         # get keyboard events if gui is active
@@ -313,6 +335,10 @@ class Simulation:
     def get_robot_pose(self, robot_index=1):    # Cartesian position
         position = self.data.body("base_link").xpos
         orientation = self.data.body("base_link").xquat
+        sensor_quat = s.data.sensor("body_quat").data
+        sensor_pos = s.data.sensor("body_pos").data
+        print(f"positions: {position}, {sensor_pos}")
+        print(f"quaternions: {orientation}, {sensor_quat}")
         position = (position[0], position[0], position[0])
         orientation = (orientation[0], orientation[1], orientation[2], orientation[3])
         return position, orientation
@@ -330,6 +356,7 @@ class Simulation:
         # convert to quaternion
         quat_wxyz = euler2quat(*rpy)
         # change order to ros standard
+
         return quat_wxyz[1], quat_wxyz[2], quat_wxyz[3], quat_wxyz[0]
 
     def get_frame_world_position(self, frame_id, robot_index=1):
@@ -348,9 +375,12 @@ class Simulation:
         '''
         3D linear velocity followed by 3D angular velocity
         '''
-        velocities = self.data.joint("floating_base_joint").qvel
-        linear_v = (velocities[0], velocities[1], velocities[2])
-        angular_v = velocities[3:]
+        # velocities = self.data.joint("floating_base_joint").qvel
+        # linear_v = (velocities[0], velocities[1], velocities[2])
+        # angular_v = velocities[3:]
+        linear_velocity = self.data.sensor("body_vel").data
+        angular_v = self.data.sensor("body_gyro").data
+        linear_v = (linear_velocity[0], linear_velocity[1], linear_velocity[2])
         return linear_v, angular_v
 
     def get_joint_names(self, robot_index=1):
@@ -390,11 +420,22 @@ class Simulation:
         return self.get_robot_pose()
 
     def get_sensor_force(self, sensor_name, filtered, robot_index=1):
-        pass
+        force = self.pressure_sensors[sensor_name].get_force()
+        if filtered:
+            if force[1] is None:
+                return 0
+            else:
+                return force[1]
+        else:
+            if force[0] is None:
+                return 0
+            else:
+                return force[0]
     def get_images_from_cameras(self, robot_index=1):
         pass
 
-    def getting(self, frame_id=1, joint_name='RHipYaw_joint', joint_names=['RHipYaw_joint'], link_name='base_link', joint_id = 1):
+    def getting(self, frame_id=1, joint_name='RHipYaw_joint', joint_names=['RHipYaw_joint'], link_name='base_link', joint_id = 1, sensor_name="LLF", type="filtered"):
+        print("-----------------------------GETTING-----------------------------")
         print(f"get_robot_pose: {self.get_robot_pose()}")
         print(f"get_imu_quaternion: {self.get_imu_quaternion()}")
         print(f"get_frame_world_position: {self.get_frame_world_position(frame_id)}")
@@ -409,6 +450,10 @@ class Simulation:
         print(f"get_sensor_force:")
         print(f"get_images_from_cameras:")
         print(f"get_state: {self.get_state(joint_id)}")
+        print(f"get_force: {self.pressure_sensors[sensor_name].get_force()}")
+        print(f"get_value: {self.pressure_sensors[sensor_name].get_value(type)}")
+        print(f"get_sensor_force: {self.get_sensor_force(sensor_name, True)}")
+        print("-----------------------------------------------------------------")
         
     def set_joint_position(self, joint_name, position, scaled=False, relative=False, robot_index=1):
         joint = self.joints[robot_index][joint_name]
@@ -421,12 +466,14 @@ class Simulation:
         pass
 
     def setting(self, cutoff=0, order=0, position=[0, 0, 0.8], orientation=[0, 0, 0, 0], pos = 0,joint_name='RHipYaw_joint'):
+        print("-----------------------------SETTING-----------------------------")
         print(f"set_dynamics: {self.set_dynamics()}")
         print(f"set_filter_params(self, cutoff, order: {self.set_filter_params(cutoff, order)}")
         print(f"set_gravity: {self.set_gravity(True)}")
         print(f"set_robot_pose: {self.set_robot_pose(position, orientation)}")
         print(f"set_joint_position: {self.set_joint_position(joint_name, pos)}")
         print(f"set_alpha: {self.set_alpha(1)}")        #RAW
+        print("-----------------------------------------------------------------")
 
     def reset_joint_to_position(self, joint_name, pos_in_rad, velocity=0, robot_index=1):
         joint_id = self.joints[robot_index][joint_name]
@@ -441,11 +488,23 @@ class Simulation:
             self.reset_joint_to_position(name, math.radians(self.initial_joint_positions[name]), velocity=0,
                                          robot_index=robot_index)
     def reset_pressure_filters(self, robot_index=1):
-        pass
+        for sensor in self.pressure_sensors[robot_index].values():
+            sensor.reset()
     def apply_external_force_to_base(self, force, robot_index=1):
-        pass
+        
+        torque = np.array([1,1,1], dtype=np.float64) 
+        a = np.zeros(3, dtype=np.float64)
+        b = np.zeros(3, dtype=np.float64)
+        position = np.array([0, 0, 0.8], dtype=np.float64)
+        mujoco.mju_d2n(b, position)
+        mujoco.mju_d2n(a, torque)
+        mujoco.mj_applyFT(self.model, self.data, force, torque, position,
+                            5, self.data.qfrc_actuator)
+        # print(self.data.qfrc_actuator)
     def apply_external_torque_to_base(self, torque, robot_index=1):
-        pass
+        force = [0, 0, 0]
+        mujoco.mj_applyFT(self.model, self.data, force, torque,
+                            [0, 0, 0], 1, self.data.qfrc_actuator)
     def convert_radiant_to_scaled(self, joint_name, radiant, robot_index=1):
         joint_id = self.joints[robot_index][joint_name]
         return self.convert_radiant_to_scaled_joint(radiant, joint_id)
@@ -598,76 +657,97 @@ class Simulation:
 #         rgb = np.reshape(images[2], (self.height, self.width, 4)) #* 1. / 255.
 #         return rgb[:,:,:3]
     
-# class PressureSensor:   # PYBULLET VERSION
-#     def __init__(self, name, joint_index, body_index, cutoff, order):
-#         self.joint_index = joint_index
-#         self.name = name
-#         self.body_index = body_index
-#         nyq = 240 * 0.5  # nyquist frequency from simulation frequency
-#         normalized_cutoff = cutoff / nyq  # cutoff freq in hz
-#         self.filter_b, self.filter_a = signal.butter(order, normalized_cutoff, btype='low')
-#         self.filter_state = None
-#         self.reset()
-#         self.unfiltered = 0
-#         self.filtered = [0]
+class PressureSensor:   # PYBULLET VERSION
+    def __init__(self, model, data, name, site_index, body_index, cutoff, order):
+        self.model = model
+        self.data = data
+        self.site_index = site_index
+        # self.name = name
+        if name in ["llb", "llf", "lrf", "lrb"]:
+            self.name = "parallel_left_foot_link"
+        elif name in ["rlb", "rlf", "rrf", "rrb"]:
+            self.name = "parallel_right_foot_link"
+        else:
+            self.name = name
+        self.body_index = body_index
+        nyq = 240 * 0.5  # nyquist frequency from simulation frequency
+        normalized_cutoff = cutoff / nyq  # cutoff freq in hz
+        self.filter_b, self.filter_a = signal.butter(order, normalized_cutoff, btype='low')
+        self.filter_state = None
+        self.reset()
+        self.unfiltered = 0
+        self.filtered = [0]
 
-#     def reset(self):
-#         self.filter_state = signal.lfilter_zi(self.filter_b, self.filter_a)
+    def reset(self):
+        self.filter_state = signal.lfilter_zi(self.filter_b, self.filter_a)
 
-#     def filter_step(self, unfiltered=None):
-#         if unfiltered is None:
-#             # self.unfiltered = p.getJointState(self.body_index, self.joint_index)[2][2] * -1
-#             contact_force_sum = np.zeros(3)
-#             contact_force_count = 0
-#             cp = p.getContactPoints(self.body_index)
-#             for ci in cp:
-#                 info = p.getJointInfo(self.body_index, ci[3])
-#                 linkName = info[12].decode("utf-8")
-#                 jointName = info[1].decode("utf-8")
-#                 positionOnB = ci[6]
-#                 contact_normal = ci[7]
-#                 normal_force = ci[9]
-#                 lateral_friction_direction_1 = ci[11]
-#                 lateral_friction_force_1 = ci[10]
-#                 lateral_friction_direction_2 = ci[13]
-#                 lateral_friction_force_2 = ci[12]
-#                 contact_force = normal_force * np.array(contact_normal) \
-#                     + lateral_friction_force_1 * np.array(lateral_friction_direction_1) \
-#                     + lateral_friction_force_2 * np.array(lateral_friction_direction_2)
-#                 if linkName == self.name:
-#                     contact_force_sum += np.array(contact_force)
-#                     contact_force_count += 1
-#             if contact_force_count > 0: contact_force_sum = contact_force_sum / contact_force_count
-#             self.unfiltered = contact_force_sum[2]
-#             self.filtered, self.filter_state = signal.lfilter(self.filter_b, self.filter_a, [self.unfiltered],
-#                                                           zi=self.filter_state)
+    def filter_step(self, unfiltered=None):
+        print(len(self.data.contact))
+        if unfiltered is None:
+            contact_force_sum = np.zeros(3)
+            contact_force_count = 0
+            cp = self.data.contact
+            print(len(self.data.contact))
+            for i, ci in enumerate(cp):
+                body1_id = self.model.geom_bodyid[ci.geom1]
+                body2_id = self.model.geom_bodyid[ci.geom2]
+                body1_name = mujoco.mj_id2name(self.model, mujoco.mjtObj.mjOBJ_BODY, body1_id)
+                body2_name = mujoco.mj_id2name(self.model, mujoco.mjtObj.mjOBJ_BODY, body2_id)
+                joint1_id = self.model.body_jntadr[body1_id]
+                joint1_name = mujoco.mj_id2name(self.model, mujoco.mjtObj.mjOBJ_JOINT, joint1_id)
+                joint2_id = self.model.body_jntadr[body2_id]
+                joint2_name = mujoco.mj_id2name(self.model, mujoco.mjtObj.mjOBJ_JOINT, joint2_id)
+                if body1_id == 0:   # contact with world
+                    linkName = body2_name  
+                    jointName = joint2_name
+                    positionOnB = ci.pos
+                    contact_normal = ci.frame[:3]
+                    friction = ci.friction
+                    forces = self.data.cfrc_ext[body2_id]
+                    c_array = np.zeros(6, dtype=np.float64)
+                    mujoco.mj_contactForce(self.model, self.data, i, c_array)
+                    contact_force = c_array[:3]
+                    # print(f"linkName: {linkName}, jointName: {jointName}, positionOnB: {positionOnB}, contact_normal: {contact_normal}, friction: {friction}")
+                    # print(f"linkName: {linkName}, jointName: {jointName}, contact_force: {contact_force}, forces: {forces}") #, friction: {friction}")
+                    if linkName == self.name:
+                        contact_force_sum += np.array(contact_force)
+                        contact_force_count += 1
+            if contact_force_count > 0: contact_force_sum = contact_force_sum / contact_force_count
+            self.unfiltered = contact_force_sum[2]
+            self.filtered, self.filter_state = signal.lfilter(self.filter_b, self.filter_a, [self.unfiltered],
+                                                          zi=self.filter_state)
 
-#     def get_force(self):
-#         return max(self.unfiltered, 0), max(self.filtered[0], 0)
+    def get_force(self):
+        return max(self.unfiltered, 0), max(self.filtered[0], 0)
 
-#     def get_value(self, type):
-#         if type == "filtered":
-#             return max(self.filtered[0], 0)
-#         elif type == "raw":
-#             return max(self.unfiltered, 0)
-#         elif type == "binary":
-#             if self.unfiltered > 10:
-#                 return 1
-#             else:
-#                 return 0
-#         else:
-#             print(f"type '{type}' not know")
+    def get_value(self, type):
+        if type == "filtered":
+            return max(self.filtered[0], 0)
+        elif type == "raw":
+            return max(self.unfiltered, 0)
+        elif type == "binary":
+            if self.unfiltered > 10:
+                return 1
+            else:
+                return 0
+        else:
+            print(f"type '{type}' not know")
 
 if __name__ == "__main__":
     s = Simulation(gui=True, xml_path="/home/ss21mipt/stellazh/stellazh-description/mjcf/scene.xml")
     iter = 0
-    debug = False
-    
+    debug = True
+    print(len(s.data.sensordata), s.model.nsensor, s.model.nuserdata)
     while s.viewer.is_running():
-        if iter % 1000 == 0 and debug:    
+        if iter % 1000 == 0 and debug:
             s.getting()
             s.setting()
-            s.apply_force(1, [100,100,100], [0, 0, 0.8])    # VSM, no impact
+        if iter % 1000 == 0:
+            s.get_robot_velocity()
+            force = np.array([1000,1000,1000], dtype=np.float64) 
+            a = np.zeros(3, dtype=np.float64)
+            mujoco.mju_d2n(a, [1000,1000,1000])
+            s.apply_external_force_to_base(force, 1)    # VSM, no impact
         s.step()
         iter += 1
     s.viewer.close()
