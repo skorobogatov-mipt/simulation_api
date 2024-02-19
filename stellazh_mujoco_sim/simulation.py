@@ -42,7 +42,7 @@ class Simulation:
         self.joints_ft = joints_ft
         self.robot_type = robot
         self.load_robot = load_robot
-        self.robot_indexes = []
+        self.robot_indexes = [1]
         self.joints = {}
         self.joint_stall_torques = {}
         self.joint_max_vels = {}
@@ -58,6 +58,7 @@ class Simulation:
         self.time_multiplier = 0
         self.gui_step_counter = 0
         self.cam_step_counter = 0
+        self.imu_id = 1
 
         # config values
         self.start_position = [0, 0, 0.43]
@@ -91,8 +92,10 @@ class Simulation:
                                         "HeadPitch": 0,                
                                     }
         
-        with open(self.xml_path) as f:
-            self.model = mujoco.MjModel.from_xml_string(f.read())
+        if self.xml_path is None:
+            from ament_index_python import get_package_share_directory
+            self.xml_path = get_package_share_directory("stellazh_description") + "/mjcf/scene.xml"
+        self.model = mujoco.MjModel.from_xml_path(self.xml_path)
         self.data = mujoco.MjData(self.model)
         self.renderer = mujoco.Renderer(self.model)
 
@@ -113,7 +116,7 @@ class Simulation:
         # time step should be at 240Hz (due to pyBullet documentation)
         self.timestep = 0.002
         self.gui_fps = 60
-        self.cam_fps = 20
+        self.cam_fps = 3
         # standard parameters seem to be best. leave them like they are
         # p.setPhysicsEngineParameter(fixedTimeStep=self.timestep, numSubSteps=1)
         # no real time, as we will publish own clock, but we have option to switch to real_time by waiting
@@ -144,10 +147,7 @@ class Simulation:
 
         # self.data.site("LLB").qvel
 
-        self.load_models()
-
-    def load_models(self):
-        pass
+        self.pressure_sensors = {1: self.pressure_sensors}
 
     def pressure_sens(self):
         # pass
@@ -237,9 +237,9 @@ class Simulation:
         
     def step_cameras(self, robot_index=1):
         self.renderer.update_scene(self.data, "camera_left")
-        self.frame_left = cv2.cvtColor(self.renderer.render(), cv2.COLOR_BGR2RGB)
+        self.frame_left = self.renderer.render()
         self.renderer.update_scene(self.data, "camera_right")
-        self.frame_right = cv2.cvtColor(self.renderer.render(), cv2.COLOR_BGR2RGB)
+        self.frame_right = self.renderer.render()
 
     def apply_force(self, link_id, force, position, robot_index=1): # DIFFERENCES: adding torque
         torque = [0, 0, 0]
@@ -282,8 +282,7 @@ class Simulation:
         pass
     def step_pressure_filters(self, robot_index=1):
         pass
-    def step_cameras(self, robot_index=1):
-        pass
+
     def step(self):
         # self.handle_gui()
         mujoco.mj_step(self.model, self.data)
@@ -297,6 +296,7 @@ class Simulation:
                 self.step_cameras()
                 self.cam_step_counter = 0
             self.cam_step_counter += 1
+        self.time += self.timestep
 
       
     def set_gravity(self, active):
@@ -356,10 +356,8 @@ class Simulation:
     def get_robot_pose(self, robot_index=1):    # Cartesian position
         position = self.data.body("base_link").xpos
         orientation = self.data.body("base_link").xquat
-        sensor_quat = s.data.sensor("body_quat").data
-        sensor_pos = s.data.sensor("body_pos").data
-        print(f"positions: {position}, {sensor_pos}")
-        print(f"quaternions: {orientation}, {sensor_quat}")
+        sensor_quat = self.data.sensor("body_quat").data
+        sensor_pos = self.data.sensor("body_pos").data
         position = (position[0], position[0], position[0])
         orientation = (orientation[0], orientation[1], orientation[2], orientation[3])
         return position, orientation
@@ -453,7 +451,7 @@ class Simulation:
             else:
                 return force[0]
     def get_images_from_cameras(self, robot_index=1):
-        pass
+        return {"camera_left": self.frame_left, "camera_right": self.frame_right}
 
     def getting(self, frame_id=1, joint_name='RHipYaw_joint', joint_names=['RHipYaw_joint'], link_name='base_link', joint_id = 1, sensor_name="LLF", type="filtered"):
         print("-----------------------------GETTING-----------------------------")
@@ -703,12 +701,10 @@ class PressureSensor:   # PYBULLET VERSION
         self.filter_state = signal.lfilter_zi(self.filter_b, self.filter_a)
 
     def filter_step(self, unfiltered=None):
-        print(len(self.data.contact))
         if unfiltered is None:
             contact_force_sum = np.zeros(3)
             contact_force_count = 0
             cp = self.data.contact
-            print(len(self.data.contact))
             for i, ci in enumerate(cp):
                 body1_id = self.model.geom_bodyid[ci.geom1]
                 body2_id = self.model.geom_bodyid[ci.geom2]

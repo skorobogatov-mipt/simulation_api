@@ -1,4 +1,6 @@
 from setuptools import find_packages, setup
+import os
+from glob import glob
 
 package_name = 'stellazh_mujoco_sim'
 
@@ -10,8 +12,10 @@ setup(
         ('share/ament_index/resource_index/packages',
             ['resource/' + package_name]),
         ('share/' + package_name, ['package.xml']),
+        (os.path.join('share', package_name, 'config'), glob('config/*.yaml')),
+        (os.path.join('share', package_name, 'launch'), glob('launch/*.launch')),
     ],
-    install_requires=['setuptools'],
+    install_requires=['setuptools', 'mujoco'],
     zip_safe=True,
     maintainer='user',
     maintainer_email='litvinenko.vv@phystech.edu',
@@ -20,6 +24,8 @@ setup(
     tests_require=['pytest'],
     entry_points={
         'console_scripts': [
+            f'simulation_headless = {package_name}.simulation_headless_node:main',
+            f'simulation_with_gui = {package_name}.simulation_with_gui_node:main',
         ],
     },
 )
