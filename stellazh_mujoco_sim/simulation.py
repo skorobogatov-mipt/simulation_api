@@ -4,6 +4,7 @@ import random
 import sys
 import os
 from time import sleep, time
+import cv2
 
 # mujoco
 import mujoco
@@ -23,13 +24,17 @@ from transforms3d.quaternions import quat2mat, rotate_vector, qinverse
 # from stellazh_mujoco_sim.terrain import Terrain
 import numpy as np
 
+# import os
+# os.environ['MUJOCO_GL']='egl'
+
 
 class Simulation:
     def __init__(self, gui, xml_path=None, foot_link_names=[], terrain_height=0, field=False, joints_ft=False,
-                 robot="stellazh", load_robot=True):
+                 robot="stellazh", load_robot=True, render_cameras=True):
         self.gui = gui
         self.paused = False
         self.gravity = True
+        self.render_cameras = render_cameras
         self.terrain_height = terrain_height
         self.field_on = field
         self.xml_path = xml_path
@@ -50,7 +55,8 @@ class Simulation:
         self.last_step_time = 0
         self.realtime = True #[Sol]
         self.time_multiplier = 0
-        self.step_counter = 0
+        self.gui_step_counter = 0
+        self.cam_step_counter = 0
 
         # config values
         self.start_position = [0, 0, 0.43]
@@ -90,17 +96,23 @@ class Simulation:
         self.renderer = mujoco.Renderer(self.model)
 
         if self.gui:
-            self.viewer = mujoco.viewer.launch_passive(self.model, self.data, key_callback=self.handle_gui)
+            self.viewer = mujoco.viewer.launch_passive(self.model, self.data)#, key_callback=self.handle_gui)
         
         if self.gravity:
            self.model.opt.gravity = (0, 0, -9.81)
         
         self.time = 0
 
+        # cameras
+
+        self.frame_left = None
+        self.frame_right = None
+
         # Engine parameters
         # time step should be at 240Hz (due to pyBullet documentation)
         self.timestep = 0.002
-        self.gui_fps = 30
+        self.gui_fps = 60
+        self.cam_fps = 20
         # standard parameters seem to be best. leave them like they are
         # p.setPhysicsEngineParameter(fixedTimeStep=self.timestep, numSubSteps=1)
         # no real time, as we will publish own clock, but we have option to switch to real_time by waiting
@@ -193,21 +205,32 @@ class Simulation:
 
     # def reset(self, robot_index=1):
         
+    def step_cameras(self, robot_index=1):
+        self.renderer.update_scene(self.data, "camera_left")
+        self.frame_left = cv2.cvtColor(self.renderer.render(), cv2.COLOR_BGR2RGB)
+        self.renderer.update_scene(self.data, "camera_right")
+        self.frame_right = cv2.cvtColor(self.renderer.render(), cv2.COLOR_BGR2RGB)
 
     def step(self):
         # self.handle_gui()
         mujoco.mj_step(self.model, self.data)
         if self.gui:
-            if self.step_counter > 1.0 / self.timestep / self.gui_fps:
+            if self.gui_step_counter > 1.0 / self.timestep / self.gui_fps:
                 self.viewer.sync()
-                self.step_counter = 0
-        self.step_counter += 1
-        for index in self.robot_indexes:
-        #     self.step_pressure_filters(index)
-            self.step_cameras(index)
+                self.gui_step_counter = 0
+            self.gui_step_counter += 1
+        if self.render_cameras:
+            if self.cam_step_counter > 1.0 / self.timestep / self.cam_fps:
+                self.step_cameras()
+                self.cam_step_counter = 0
+            self.cam_step_counter += 1
 
 if __name__ == "__main__":
     s = Simulation(gui=True, xml_path="/home/user/stellazh_workspace/src/stellazh-description/mjcf/scene.xml")
-    while s.viewer.is_running():
+    if s.gui:
+        not_stopped = s.viewer.is_running
+    else:
+        not_stopped = lambda: True
+    while not_stopped():
         s.step()
     s.viewer.close()
