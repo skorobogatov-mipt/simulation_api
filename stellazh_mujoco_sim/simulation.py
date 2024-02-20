@@ -582,7 +582,7 @@ class Simulation:
         actuator_name = joint_name[:-6]
         if actuator_name in self.actuators[1]:
             actuator_id = self.actuators[1][actuator_name]
-            self.data.ctrl[actuator_id] = 0
+            self.data.ctrl[actuator_id] = position
         
         '''
         mjtNum*   jnt_actfrcrange;      // range of total actuator force            (njnt x 2)

@@ -1,7 +1,12 @@
 import time
 import rclpy
 from rclpy.node import Node
-from bitbots_msgs.msg import FootPressure, JointCommand
+import sys
+sys.path.append("/home/ss21mipt/stellazh/stellazh_mujoco_sim/bitbots_main/")
+sys.path.append("/home/ss21mipt/stellazh/stellazh_mujoco_sim/bitbots_main/bitbots_msgs/msg/")
+print(sys.path)
+# from bitbots_msgs.msg import FootPressure, JointCommand
+import FootPressure, JointCommand
 from geometry_msgs.msg import PointStamped
 from nav_msgs.msg import Odometry
 from rclpy.time import Time
@@ -135,7 +140,7 @@ class ROSInterface():
             joint = self.simulation.joints[self.robot_index][name]
             # this is necessary to update the joint state
             # it is not done automatically in the simulation step, since we might not need this info
-            #joint.update()            
+            self.simulation.update(joint)            
             position, velocity, forces, applied_torque = self.simulation.get_state(joint)
             positions.append(float(position))
             velocities.append(float(velocity))
@@ -329,7 +334,8 @@ class ROSInterface():
             # [Sol] The commanded joint positions from walk engine for Stellazh can be a mess of serial and parallel one's
             # So if current simulated model doesn't contain the servo mentioned - just skip it in try/catch
             try:
-                self.simulation.joints[self.robot_index][name].set_position(msg.positions[i])                
+                joint_index = self.simulation.joints[self.robot_index][name]
+                self.simulation.set_position(msg.positions[i], joint_index)                
             except KeyError:
                 pass
             i += 1
