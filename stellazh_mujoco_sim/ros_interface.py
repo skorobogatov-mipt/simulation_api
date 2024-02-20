@@ -2,11 +2,7 @@ import time
 import rclpy
 from rclpy.node import Node
 import sys
-sys.path.append("/home/ss21mipt/stellazh/stellazh_mujoco_sim/bitbots_main/")
-sys.path.append("/home/ss21mipt/stellazh/stellazh_mujoco_sim/bitbots_main/bitbots_msgs/msg/")
-print(sys.path)
-# from bitbots_msgs.msg import FootPressure, JointCommand
-import FootPressure, JointCommand
+from bitbots_msgs.msg import FootPressure, JointCommand
 from geometry_msgs.msg import PointStamped
 from nav_msgs.msg import Odometry
 from rclpy.time import Time

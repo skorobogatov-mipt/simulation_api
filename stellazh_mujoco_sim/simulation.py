@@ -123,9 +123,9 @@ class Simulation:
         
         self.model.opt.timestep = self.timestep
         self.last_wall_time = time()
-        self.state = {i:[0, 0, 0, 0] for i in range(self.model.njnt)} # value: [array([0]), array([0]), array([0, 0, 0, 0, 0, 0]), array([0])]
+        self.state = {i:[0, 0, 0, 0] for i in range(1, self.model.njnt)} # value: [array([0]), array([0]), array([0, 0, 0, 0, 0, 0]), array([0])]
         self.joints = {1: {mujoco.mj_id2name(self.model, mujoco.mjtObj.mjOBJ_JOINT, i): i 
-                                                    for i in range(self.model.njnt)} }
+                                                    for i in range(1, self.model.njnt)} }
         # print(self.joints[1]['RShoulderRoll_joint'])
         self.actuators = {1: {mujoco.mj_id2name(self.model, mujoco.mjtObj.mjOBJ_ACTUATOR, i): i 
                                                     for i in range(self.model.nu)} }
