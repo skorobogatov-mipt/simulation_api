@@ -149,12 +149,6 @@ class Simulation:
 
         self.pressure_sensors = {1: self.pressure_sensors}
 
-    def pressure_sens(self):
-        # pass
-        for i, name in enumerate(self.pressure_sensors):
-            # print(f'-----------------{name}-----------------')
-            self.pressure_sensors[name].filter_step()
-
     def handle_gui(self, keycode):
         # get keyboard events if gui is active
         if self.gui:
@@ -281,7 +275,8 @@ class Simulation:
     def handle_gui(self):
         pass
     def step_pressure_filters(self, robot_index=1):
-        pass
+        for name, ps in self.pressure_sensors[robot_index].items():
+            ps.filter_step()
 
     def step(self):
         # self.handle_gui()
@@ -439,7 +434,7 @@ class Simulation:
         return self.get_robot_pose()
 
     def get_sensor_force(self, sensor_name, filtered, robot_index=1):
-        force = self.pressure_sensors[sensor_name].get_force()
+        force = self.pressure_sensors[robot_index][sensor_name].get_force()
         if filtered:
             if force[1] is None:
                 return 0
@@ -453,7 +448,7 @@ class Simulation:
     def get_images_from_cameras(self, robot_index=1):
         return {"camera_left": self.frame_left, "camera_right": self.frame_right}
 
-    def getting(self, frame_id=1, joint_name='RHipYaw_joint', joint_names=['RHipYaw_joint'], link_name='base_link', joint_id = 1, sensor_name="LLF", type="filtered"):
+    def getting(self, frame_id=1, joint_name='RHipYaw_joint', joint_names=['RHipYaw_joint'], link_name='base_link', joint_id = 1, sensor_name="LLF", type="filtered", robot_index=1):
         print("-----------------------------GETTING-----------------------------")
         print(f"get_robot_pose: {self.get_robot_pose()}")
         print(f"get_imu_quaternion: {self.get_imu_quaternion()}")
@@ -469,8 +464,8 @@ class Simulation:
         print(f"get_sensor_force:")
         print(f"get_images_from_cameras:")
         print(f"get_state: {self.get_state(joint_id)}")
-        print(f"get_force: {self.pressure_sensors[sensor_name].get_force()}")
-        print(f"get_value: {self.pressure_sensors[sensor_name].get_value(type)}")
+        print(f"get_force: {self.pressure_sensors[robot_index][sensor_name].get_force()}")
+        print(f"get_value: {self.pressure_sensors[robot_index][sensor_name].get_value(type)}")
         print(f"get_sensor_force: {self.get_sensor_force(sensor_name, True)}")
         print("-----------------------------------------------------------------")
         
@@ -682,7 +677,7 @@ class PressureSensor:   # PYBULLET VERSION
         elif name in ["rlb", "rlf", "rrf", "rrb"]:
             self.name = "parallel_right_foot_link"
         else:
-            self.name = name
+            self.name = ""
         self.body_index = body_index
         nyq = 240 * 0.5  # nyquist frequency from simulation frequency
         normalized_cutoff = cutoff / nyq  # cutoff freq in hz
@@ -709,21 +704,14 @@ class PressureSensor:   # PYBULLET VERSION
                 joint1_name = mujoco.mj_id2name(self.model, mujoco.mjtObj.mjOBJ_JOINT, joint1_id)
                 joint2_id = self.model.body_jntadr[body2_id]
                 joint2_name = mujoco.mj_id2name(self.model, mujoco.mjtObj.mjOBJ_JOINT, joint2_id)
-                if body1_id == 0:   # contact with world
-                    linkName = body2_name  
-                    jointName = joint2_name
-                    positionOnB = ci.pos
-                    contact_normal = ci.frame[:3]
-                    friction = ci.friction
-                    forces = self.data.cfrc_ext[body2_id]
-                    c_array = np.zeros(6, dtype=np.float64)
-                    mujoco.mj_contactForce(self.model, self.data, i, c_array)
-                    contact_force = c_array[:3]
-                    # print(f"linkName: {linkName}, jointName: {jointName}, positionOnB: {positionOnB}, contact_normal: {contact_normal}, friction: {friction}")
-                    # print(f"linkName: {linkName}, jointName: {jointName}, contact_force: {contact_force}, forces: {forces}") #, friction: {friction}")
-                    if linkName == self.name:
-                        contact_force_sum += np.array(contact_force)
-                        contact_force_count += 1
+                c_array = np.zeros(6, dtype=np.float64)
+                mujoco.mj_contactForce(self.model, self.data, i, c_array)
+                contact_force = c_array[:3]
+                # print(f"linkName: {linkName}, jointName: {jointName}, positionOnB: {positionOnB}, contact_normal: {contact_normal}, friction: {friction}")
+                # print(f"linkName: {linkName}, jointName: {jointName}, contact_force: {contact_force}, forces: {forces}") #, friction: {friction}")
+                if body2_name == self.name or body2_name == self.name:
+                    contact_force_sum += np.array(contact_force)
+                    contact_force_count += 1
             if contact_force_count > 0: contact_force_sum = contact_force_sum / contact_force_count
             self.unfiltered = contact_force_sum[2]
             self.filtered, self.filter_state = signal.lfilter(self.filter_b, self.filter_a, [self.unfiltered],
