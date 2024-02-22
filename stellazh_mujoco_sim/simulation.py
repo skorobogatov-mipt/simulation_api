@@ -241,10 +241,10 @@ class Simulation:
         self.renderer.update_scene(self.data, "camera_right")
         self.frame_right = self.renderer.render()
 
-    def apply_force(self, link_id, force, position, robot_index=1): # DIFFERENCES: adding torque
+    def apply_force(self, link_id, force, position, robot_index=1): # position in Cartesian coords
         torque = [0, 0, 0]
         mujoco.mj_applyFT(self.model, self.data, force, torque,
-                            position, link_id, self.data.qfrc_actuator)
+                            position, link_id, self.data.qfrc_applied)
         # self.data.xfrc_applied[link_id]
         # self.data.ctrl[link_id] = position
 
@@ -358,7 +358,7 @@ class Simulation:
         orientation = self.data.body("base_link").xquat
         sensor_quat = self.data.sensor("body_quat").data
         sensor_pos = self.data.sensor("body_pos").data
-        position = (position[0], position[0], position[0])
+        position = (position[0], position[1], position[2])
         orientation = (orientation[0], orientation[1], orientation[2], orientation[3])
         return position, orientation
     def get_imu_quaternion(self):
@@ -510,20 +510,15 @@ class Simulation:
         for sensor in self.pressure_sensors[robot_index].values():
             sensor.reset()
     def apply_external_force_to_base(self, force, robot_index=1):
-        
-        torque = np.array([1,1,1], dtype=np.float64) 
-        a = np.zeros(3, dtype=np.float64)
-        b = np.zeros(3, dtype=np.float64)
-        position = np.array([0, 0, 0.8], dtype=np.float64)
-        mujoco.mju_d2n(b, position)
-        mujoco.mju_d2n(a, torque)
-        mujoco.mj_applyFT(self.model, self.data, force, torque, position,
-                            5, self.data.qfrc_actuator)
-        # print(self.data.qfrc_actuator)
+        torque = [0, 0, 0] 
+        position, _ = self.get_robot_pose()
+        mujoco.mj_applyFT(self.model, self.data, force, torque,
+                          position, 1, self.data.qfrc_applied)
     def apply_external_torque_to_base(self, torque, robot_index=1):
         force = [0, 0, 0]
+        position, _ = self.get_robot_pose()
         mujoco.mj_applyFT(self.model, self.data, force, torque,
-                            [0, 0, 0], 1, self.data.qfrc_actuator)
+                            position, 1, self.data.qfrc_applied)
     def convert_radiant_to_scaled(self, joint_name, radiant, robot_index=1):
         joint_id = self.joints[robot_index][joint_name]
         return self.convert_radiant_to_scaled_joint(radiant, joint_id)
