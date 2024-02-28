@@ -5,6 +5,9 @@ class Simulation:
         self.num_robot
         self.robot_names
         self.robots = []
+        '''
+        Important to pause simulation while load_models() is running
+        '''
         self.load_models()
     def handle_gui(self):
         pass
@@ -18,9 +21,9 @@ class Simulation:
         pass
 
     def load_models(self):
-        # add_robot()
+        # add_robots()
         pass
-    def add_robot(self, physics_active=True):
+    def add_robots(self, physics_active=True):
         for i, name in enumerate(self.robot_names):
             self.robots[name] = Robot() # what arguments
 
