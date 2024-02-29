@@ -4,11 +4,14 @@ from joint import PassiveJoint
 from pressure_sensor import PressureSensor
 from imu import Imu
 import mujoco
+import numpy as np
 
 # VSM FROM JSON?
 pressure_sensors_list = []
 imus_list = []
-
+floating_base_joint = "floating_base_joint"
+base_link = "base_link"
+base_link_id = 1 # VSM
 
 class Robot:
     def __init__(self, model, data, passive_joint_ids, actuator_ids, camera_ids, sensor_ids,
@@ -61,7 +64,8 @@ class Robot:
             '''
             joint_name = actuator_name + "_joint"
             passive_joint_id = self.passive_joint_name2id[joint_name]
-            self.actuators[actuator_name] = Actuator(model, data, actuator_id, passive_joint_id)  # VSM. joint info should be inside actuator info
+            self.actuators[actuator_name] = Actuator(model, data, actuator_id, passive_joint_id)  # VSM
+                                                            # joint info should be inside actuator info
         for camera_id, camera_name in zip(self.camera_ids, self.camera_names):
             self.cameras[camera_name] = Camera(model, data, camera_id)
         for pressure_sensor_id, pressure_sensor_name in zip(self.pressure_sensor_ids, \
@@ -85,31 +89,58 @@ class Robot:
 
     # Interaction with the robot    WITHOUT SENSORS
     def set_robot_pose(self, position, orientation):
-        pass
-    def reset_robot_pose(self, position, orientation, reset_joints=False):
-        pass
-    def reset_robot_pose_rpy(self, position, rpy):
-        pass
+        self.data.joint(floating_base_joint).qpos = position + orientation
+    def reset_robot_pose(self, position, orientation, reset_actuators=False):
+        self.set_robot_pose(position, orientation)
+        self.data.body(base_link).cvel = [0, 0, 0, 0, 0, 0]
+        if reset_actuators:
+            self.reset_actuators_to_init_pos()
+    def reset_robot_pose_rpy(self, position, rpy, reset_actuators=False):
+        quat = self.rpy2quat(rpy)
+        self.reset_robot_pose(position, quat, reset_actuators=reset_actuators)
     def reset_base_position_and_orientation(self, pos, quat):
+        '''
+        VSM Analog to reset_robot pose...
+        '''
         pass
     def reset_base_velocity(self, lin_vel, ang_vel):
+        self.data.body(base_link).cvel = ang_vel + lin_vel 
         pass
-    def reset(self ): # reset joints
-        pass
-    def get_frame_world_position(self, frame_id):
-        pass
+    def get_frame_world_position(self, link_id):
+        return self.data.xpos[link_id], self.data.xquat[link_id]
     def get_robot_pose(self):
-        pass
+        position = self.data.body(base_link).xpos
+        orientation = self.data.body(base_link).xquat
+        position = (position[0], position[0], position[0])
+        orientation = (orientation[0], orientation[1], orientation[2], orientation[3])
+        return position, orientation
     def get_base_position_and_orientation(self):
-        return self.get_robot_pose()
+        '''
+        VSM Analog to get_robot_pose...
+        '''
     def get_robot_pose_rpy(self):
-        pass
-    def get_imu_quaternion(self):
+        position, orientation = self.get_robot_pose()
+        rpy = self.quat2rpy(orientation)
+        return position, rpy
+    def get_imu_quaternion(self, imu_name):
+        return self.get_sensor_value(imu_name)
         pass
     def get_link_pose(self, link_name):
-        pass
+        position = self.data.body(link_name).xpos
+        orientation = self.data.body(link_name).xquat
+        return position, orientation
     def get_robot_velocity(self):
-        pass
+        '''
+        Fucking angle systems
+        '''
+        velocities = self.data.body(base_link).cvel
+        lin_vel = (velocities[3], velocities[4], velocities[5])
+        ang_vel = (velocities[0], velocities[1], velocities[2])
+        result = np.zeros(6, dtype=np.float64)
+        mujoco.mj_objectVelocity(self.model, self.data, mujoco.mjtObj.mjOBJ_OBJECT,
+                                                            base_link_id, result, 0)
+        # VSM
+        # return result or lin_vel, angl_vel
     
     # Getting names
     def get_passive_joint_names(self):  # in ros_interface;
@@ -135,7 +166,8 @@ class Robot:
         self.actuators[name].set_value() or
         self.actuators[name].set_scaled_value()
         '''
-    def reset_joint_to_position(self, name, position, velocity=0, is_actuator=False): # reset_joint_to_position() For all joints
+    def reset_joint_to_position(self, name, position, velocity=0, is_actuator=False): 
+        # reset_joint_to_position() For all joints
         pass
         '''
         For actuators and passive joints
@@ -198,6 +230,14 @@ class Robot:
         pass
     def apply_external_torque_to_base(self, torque):
         pass
+
+    def rpy2quat(self, rpy):
+        quat = [0, 0, 0, 0] # VSM
+        return quat
+    def quat2rpy(self, quat): # VSM
+        rpy = [0, 0, 0]
+        return rpy
+
 
     # VSM
     # def convert_radiant_to_scaled(self, joint_name, radiant ):

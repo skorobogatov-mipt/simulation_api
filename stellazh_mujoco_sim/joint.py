@@ -10,15 +10,19 @@ class PassiveJoint:
     def update(self, passive_joint_id):      # VSM зачем body_index
         pass
 
-    def set_position(self, position, passive_joint_id, relative=False): # set_position() For all types of actuators (position, force, ...)
+    def set_position(self, position, passive_joint_id, relative=False): 
+        # set_position() For all types of actuators (position, force, ...)
         pass
-    def set_scaled_position(self, position, relative, passive_joint_id): # set_scaled_position() For all types of actuators (position, force, ...)
+    def set_scaled_position(self, position, relative, passive_joint_id): 
+        # set_scaled_position() For all types of actuators (position, force, ...)
         self.position(self.convert_scaled_to_radiant(position, passive_joint_id),
                                             passive_joint_id, relative=relative)
 
-    def reset_position(self, position, velocity, passive_joint_id): # reset_position() For all types of actuators (position, force, ...)
+    def reset_position(self, position, velocity, passive_joint_id): 
+        # reset_position() For all types of actuators (position, force, ...)
         pass
-    def reset_scaled_position(self, position, passive_joint_id): # reset_scaled_position() For all types of actuators (position, force, ...)
+    def reset_scaled_position(self, position, passive_joint_id): 
+        # reset_scaled_position() For all types of actuators (position, force, ...)
         # sets position inside limits with a given position values in [-1, 1]
         self.reset_position(self.convert_scaled_to_radiant(position, passive_joint_id),
                                                             0, passive_joint_id)
@@ -26,9 +30,11 @@ class PassiveJoint:
     def get_state(self, passive_joint_id):
         state = self.state[passive_joint_id]
         return state
-    def get_position(self, passive_joint_id): # get_position() For all types of actuators (position, force, ...)
+    def get_position(self, passive_joint_id): # get_position() 
+        # For all types of actuators (position, force, ...)
         return self.state[passive_joint_id][0]
-    def get_scaled_position(self, passive_joint_id): # get_scaled_position() For all types of actuators (position, force, ...)
+    def get_scaled_position(self, passive_joint_id): 
+        # get_scaled_position() For all types of actuators (position, force, ...)
         return self.convert_radiant_to_scaled(self.state[passive_joint_id][0], passive_joint_id)
     def get_velocity(self, passive_joint_id):
         return self.state[passive_joint_id][1]
