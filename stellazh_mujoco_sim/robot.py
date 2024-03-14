@@ -5,6 +5,7 @@ from pressure_sensor import PressureSensor
 from imu import Imu
 import mujoco
 import numpy as np
+import math
 
 # VSM FROM JSON?
 pressure_sensors_list = []
@@ -56,22 +57,22 @@ class Robot:
         self.pressure_sensors = []
         self.imus = []
 
-        for passive_joint_id, joint_name in zip(self.passive_joint_ids, self.joint_names):
+        for passive_joint_id, joint_name in zip(self.passive_joint_ids, self.get_passive_joint_names()):
             self.passive_joints[joint_name] = PassiveJoint(model, data, passive_joint_id)
-        for actuator_id, actuator_name in zip(self.actuator_ids, self.actuator_names):
+        for actuator_id, actuator_name in zip(self.actuator_ids, self.get_actuator_names()):
             '''
             name="RHipYaw" joint="RHipYaw_joint"
             '''
             joint_name = actuator_name + "_joint"
-            passive_joint_id = self.passive_joint_name2id[joint_name]
-            self.actuators[actuator_name] = Actuator(model, data, actuator_id, passive_joint_id)  # VSM
+            joint_id = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_JOINT, joint_name)
+            self.actuators[actuator_name] = Actuator(model, data, actuator_id, joint_id)  # VSM
                                                             # joint info should be inside actuator info
-        for camera_id, camera_name in zip(self.camera_ids, self.camera_names):
+        for camera_id, camera_name in zip(self.camera_ids, self.get_camera_names()):
             self.cameras[camera_name] = Camera(model, data, camera_id)
         for pressure_sensor_id, pressure_sensor_name in zip(self.pressure_sensor_ids, \
-                                                            self.pressure_sensor_names):
+                                                            pressure_sensors_list):
             self.pressure_sensors[pressure_sensor_name] = PressureSensor(model, data, pressure_sensor_id)
-        for imu_id, imu_name in zip(self.imu_ids, self.imu_names):
+        for imu_id, imu_name in zip(self.imu_ids, self.get_imu_names()):
             self.imus[imu_name] = Imu(model, data, imu_id)
     
 
@@ -83,7 +84,9 @@ class Robot:
     
     # Steps for simulation step
     def step_cameras(self):
-        pass
+        for camera_name in self.camera_name2id:
+            self.cameras[camera_name].camera_step()
+    
     def step_pressure_filters(self):
         pass
 
@@ -161,42 +164,45 @@ class Robot:
         '''
         pass
     def set_actuator_value(self, name, value, scaled=False, relative=False): # For actuators
-        pass
-        '''
-        self.actuators[name].set_value() or
-        self.actuators[name].set_scaled_value()
-        '''
-    def reset_joint_to_position(self, name, position, velocity=0, is_actuator=False): 
+        if scaled:
+            self.actuators[name].set_scaled_value(value, relative)
+        else:
+            self.actuators[name].set_value(value, relative)
+        
+    def reset_joint_to_position(self, name, position): 
         # reset_joint_to_position() For all joints
-        pass
         '''
         For actuators and passive joints
         '''
+        if name in self.get_passive_joint_names():
+            self.passive_joints[name].reset_position(position)
+        else:
+            self.actuators[name].reset_position(position)
+
     def reset_actuators_to_init_pos(self): # For all joints
-        pass
-        '''
-        for name in self.actuator_names:
-            self.reset_actuator_to_value(name, math.radians(self.initial_actuator_positions[name]),
-                                      velocity=0, is_actuator=True)
-        '''
+        for name in self.get_actuator_names():
+            self.reset_joint_to_position(name, math.radians(self.initial_actuator_positions[name]))
+            
     def get_joint_values(self, name):
         '''
         By sensors
         For actuators and passive joints
         [position, velocity, forces, torques]
         '''
-        pass
+        if name in self.get_passive_joint_names():
+            return self.passive_joints[name].get_state()    
+        return self.actuators[name].get_state()
     def get_target_actuator_value(self, name): # get actuator control
         '''
         By ctrl
         For actuators
         '''
-        pass
-
+        return self.actuators[name].get_target_value()
+    
     # Interaction with robot's sensors
     def get_sensor_value(self, name): # get_joint_position() For all sensors in xml
         return self.data.sensor(name).data
-    
+
     # Interaction with robot's links
     def randomize_links(self, mass_bounds, inertia_bounds ):
         pass
@@ -204,7 +210,12 @@ class Robot:
                                 spinning_friction_bounds, rolling_friction_bounds):
         pass
     def get_link_values(self, link_name):
-        pass
+        position = self.data.body(link_name).xpos
+        quat = self.data.body(link_name).xquat
+        velocity = self.data.body(link_name).cvel     # mjtNum* cvel; // com-based velocity (rot:lin)
+        lin_velocity = velocity[3:]
+        ang_velocity = velocity[:3]
+        return position, quat, lin_velocity, ang_velocity
     
     # Interaction with robot's pressure filters
     def set_filter_params(self, cutoff, order ): # in ros interface
@@ -222,6 +233,7 @@ class Robot:
             image = self.cameras[camera_name].get_image()
             image_dict = {camera_name: image}
             images_dict.update(image_dict)
+        return images_dict
 
     # Applying forces to robot
     def apply_force(self, body_id, force, position):

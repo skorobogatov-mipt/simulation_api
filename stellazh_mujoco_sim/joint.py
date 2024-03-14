@@ -1,50 +1,54 @@
-
+import mujoco
 
 
 # Here we don't have disable_motor()
 class PassiveJoint:
-    def __init__(self, passive_joint_identificator):
+    def __init__(self, model, data, passive_joint_identificator):
+        self.model = model
+        self.data = data
         self.passive_joint_id = passive_joint_identificator # int or str
         self.state = []
     
-    def update(self, passive_joint_id):      # VSM зачем body_index
-        pass
+    def update(self):      # VSM зачем body_index
+        # self.state[actuator_id] = [position, velocity, forces, applied_torque]
+        # return position, velocity, applied_torque
+        passive_joint_name = mujoco.mj_id2name(self.model, mujoco.mjtObj.mjOBJ_JOINT, self.passive_joint_id)
+        position = self.data.joint(passive_joint_name).qpos 
+        velocity = self.data.joint(passive_joint_name).qvel
+        '''VSM Check it'''
+        forces = self.data.xfrc_applied[self.actuator_id]
+        applied_torque = self.data.joint(passive_joint_name).qfrc_applied   # always zero VSM
+        self.state = [position, velocity, forces, applied_torque]
+        return position, velocity, applied_torque
 
-    def set_position(self, position, passive_joint_id, relative=False): 
-        # set_position() For all types of actuators (position, force, ...)
-        pass
-    def set_scaled_position(self, position, relative, passive_joint_id): 
-        # set_scaled_position() For all types of actuators (position, force, ...)
-        self.position(self.convert_scaled_to_radiant(position, passive_joint_id),
-                                            passive_joint_id, relative=relative)
-
-    def reset_position(self, position, velocity, passive_joint_id): 
+    def reset_position(self, position): 
         # reset_position() For all types of actuators (position, force, ...)
-        pass
-    def reset_scaled_position(self, position, passive_joint_id): 
+        passive_joint_name = mujoco.mj_id2name(self.model, mujoco.mjtObj.mjOBJ_JOINT, self.passive_joint_id)
+        self.data.joint(passive_joint_name).qpos = position
+        self.data.joint(passive_joint_name).qvel = 0
+
+    def reset_scaled_position(self, position): 
         # reset_scaled_position() For all types of actuators (position, force, ...)
         # sets position inside limits with a given position values in [-1, 1]
-        self.reset_position(self.convert_scaled_to_radiant(position, passive_joint_id),
-                                                            0, passive_joint_id)
+        self.reset_position(self.convert_scaled_to_radiant(position))
 
-    def get_state(self, passive_joint_id):
-        state = self.state[passive_joint_id]
+    def get_state(self):
+        state = self.state
         return state
-    def get_position(self, passive_joint_id): # get_position() 
+    def get_position(self): # get_position() 
         # For all types of actuators (position, force, ...)
-        return self.state[passive_joint_id][0]
-    def get_scaled_position(self, passive_joint_id): 
+        return self.state[0]
+    def get_scaled_position(self): 
         # get_scaled_position() For all types of actuators (position, force, ...)
-        return self.convert_radiant_to_scaled(self.state[passive_joint_id][0], passive_joint_id)
-    def get_velocity(self, passive_joint_id):
-        return self.state[passive_joint_id][1]
-    def get_scaled_velocity(self, passive_joint_id):
-        return self.get_velocity(passive_joint_id) * 0.01
-    def get_torque(self, passive_joint_id):
-        position, velocity, forces, applied_torque = self.state[passive_joint_id]
-        return applied_torque
+        return self.convert_radiant_to_scaled(self.get_position())
+    def get_velocity(self):
+        return self.state[1]
+    def get_scaled_velocity(self):
+        return self.get_velocity() * 0.01
+    def get_torque(self):
+        return self.state[3]
 
-    def convert_radiant_to_scaled(self, radiant_pos, passive_joint_id):
+    def convert_radiant_to_scaled(self, radiant_pos):
         pass
-    def convert_scaled_to_radiant(self, scaled_pos, passive_joint_id):
+    def convert_scaled_to_radiant(self, scaled_pos):
         pass
