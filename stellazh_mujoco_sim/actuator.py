@@ -23,8 +23,8 @@ class Actuator:
         position = self.data.joint(actuator_name).qpos 
         velocity = self.data.joint(actuator_name).qvel
         '''VSM Check it'''
-        forces = self.data.xfrc_applied[self.actuator_id]
-        applied_torque = self.data.joint(actuator_name).qfrc_applied   # always zero VSM 
+        forces = self.data.xfrc_applied[self.actuator_id]   # TODO : this str is incorrect
+        applied_torque = self.data.joint(actuator_name).qfrc_applied   # TODO : this str is incorrect
         self.state = [position, velocity, forces, applied_torque]
         return position, velocity, applied_torque
     
@@ -40,13 +40,13 @@ class Actuator:
             value = min(upperLimit, max(lowerLimit, value))
         # if value = velocity
         if self.control_type == "velocity":
-            lowerLimit = self.model.jnt_range[self.actuator_id][0] # lowest_velocity
-            upperLimit = self.model.jnt_range[self.actuator_id][1] # highest_velocity
+            lowerLimit = self.model.jnt_range[self.actuator_id][0] # lowest_velocity # TODO : this str is incorrect
+            upperLimit = self.model.jnt_range[self.actuator_id][1] # highest_velocity # TODO : this str is incorrect
             value = min(upperLimit, max(lowerLimit, value))
         # if value = torque
         if self.control_type == "torque":
-            lowerLimit = self.model.jnt_range[self.actuator_id][0] # lowest_torque
-            upperLimit = self.model.jnt_range[self.actuator_id][1] # highest_torque
+            lowerLimit = self.model.jnt_range[self.actuator_id][0] # lowest_torque # TODO : this str is incorrect
+            upperLimit = self.model.jnt_range[self.actuator_id][1] # highest_torque # TODO : this str is incorrect
             value = min(upperLimit, max(lowerLimit, value))
         # Control
         self.data.ctrl[self.ctrl_id] = value
@@ -102,13 +102,13 @@ class Actuator:
             return 2 * (radiant_val - mid_position) / (upperLimit - lowerLimit)
         # if value = velocity
         if control_type == "velocity":
-            lowerLimit = self.model.jnt_range[self.actuator_id][0] # lowest_velocity
-            upperLimit = self.model.jnt_range[self.actuator_id][1] # hishest_velocity
+            lowerLimit = self.model.jnt_range[self.actuator_id][0] # lowest_velocity # TODO : this str is incorrect
+            upperLimit = self.model.jnt_range[self.actuator_id][1] # hishest_velocity # TODO : this str is incorrect
             mid_velocity = 0.5 * (lowerLimit + upperLimit)
             return 2 * (radiant_val - mid_velocity) / (upperLimit - lowerLimit)        # if value = torque
         # if value = torque
-        lowerLimit = self.model.jnt_range[self.actuator_id][0] # lowest_torque
-        upperLimit = self.model.jnt_range[self.actuator_id][1] # hishest_torque
+        lowerLimit = self.model.jnt_range[self.actuator_id][0] # lowest_torque # TODO : this str is incorrect
+        upperLimit = self.model.jnt_range[self.actuator_id][1] # hishest_torque # TODO : this str is incorrect
         mid_torque = 0.5 * (lowerLimit + upperLimit)
         return 2 * (radiant_val - mid_torque) / (upperLimit - lowerLimit)
     
@@ -122,13 +122,13 @@ class Actuator:
             return scaled_val * (upperLimit - lowerLimit) / 2 + mid_position
         # if value = velocity
         if control_type == "velocity":
-            lowerLimit = self.model.jnt_range[self.actuator_id][0] # lowest_velocity
-            upperLimit = self.model.jnt_range[self.actuator_id][1] # hishest_velocity
+            lowerLimit = self.model.jnt_range[self.actuator_id][0] # lowest_velocity # TODO : this str is incorrect
+            upperLimit = self.model.jnt_range[self.actuator_id][1] # hishest_velocity # TODO : this str is incorrect
             mid_velocity = 0.5 * (lowerLimit + upperLimit)
             return scaled_val * (upperLimit - lowerLimit) / 2 + mid_velocity
         # if value = torque
-        lowerLimit = self.model.jnt_range[self.actuator_id][0] # lowest_torque
-        upperLimit = self.model.jnt_range[self.actuator_id][1] # hishest_torque
+        lowerLimit = self.model.jnt_range[self.actuator_id][0] # lowest_torque # TODO : this str is incorrect
+        upperLimit = self.model.jnt_range[self.actuator_id][1] # hishest_torque # TODO : this str is incorrect
         mid_torque = 0.5 * (lowerLimit + upperLimit)
         return scaled_val * (upperLimit - lowerLimit) / 2 + mid_torque
         

@@ -16,8 +16,8 @@ class PassiveJoint:
         position = self.data.joint(passive_joint_name).qpos 
         velocity = self.data.joint(passive_joint_name).qvel
         '''VSM Check it'''
-        forces = self.data.xfrc_applied[self.actuator_id]
-        applied_torque = self.data.joint(passive_joint_name).qfrc_applied   # always zero VSM
+        forces = self.data.xfrc_applied[self.actuator_id] # TODO : this str is incorrect
+        applied_torque = self.data.joint(passive_joint_name).qfrc_applied   # TODO : this str is incorrect
         self.state = [position, velocity, forces, applied_torque]
         return position, velocity, applied_torque
 
@@ -49,6 +49,12 @@ class PassiveJoint:
         return self.state[3]
 
     def convert_radiant_to_scaled(self, radiant_pos):
-        pass
+        lowerLimit = self.model.jnt_range[self.passive_joint_id][0]
+        upperLimit = self.model.jnt_range[self.passive_joint_id][1]
+        mid_position = 0.5 * (lowerLimit + upperLimit)
+        return 2 * (radiant_pos - mid_position) / (upperLimit - lowerLimit)
     def convert_scaled_to_radiant(self, scaled_pos):
-        pass
+        lowerLimit = self.model.jnt_range[self.passive_joint_id][0]
+        upperLimit = self.model.jnt_range[self.passive_joint_id][1]
+        mid_position = 0.5 * (lowerLimit + upperLimit)
+        return scaled_pos * (upperLimit - lowerLimit) / 2 + mid_position

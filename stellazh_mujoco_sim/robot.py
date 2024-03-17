@@ -16,7 +16,7 @@ base_link_id = 1 # VSM
 
 class Robot:
     def __init__(self, model, data, passive_joint_ids, actuator_ids, camera_ids, sensor_ids,
-                                                                initial_actuator_positions):
+                                                        site_ids, initial_actuator_positions):
         self.model = model
         self.data = data
         self.passive_joint_ids = passive_joint_ids
@@ -32,6 +32,9 @@ class Robot:
         self.sensor_ids = sensor_ids
         self.sensor_name2id = {mujoco.mj_id2name(self.model, mujoco.mjtObj.mjOBJ_SENSOR, \
                                     sensor_id): sensor_id for sensor_id in self.sensor_ids}
+        self.site_ids = site_ids
+        self.site_name2id = {mujoco.mj_id2name(self.model, mujoco.mjtObj.mjOBJ_SITE, \
+                                        site_id): site_id for site_id in self.site_ids}
 
         self.pressure_sensor_ids = []
         self.pressure_sensor_name2id = {}
@@ -41,13 +44,46 @@ class Robot:
                 new_pressure_sensor = {sensor_name: sensor_id}
                 self.pressure_sensor_name2id.update(new_pressure_sensor)
         
-        self.imu_ids = []
-        self.imu_name2id = {}
+        # FUCKING IMU
+        self.imu_name2ids = {}
+        self.accel_ids = []
+        self.accel_name2id = {}
+        self.gyro_ids = []
+        self.gyro_name2id = {}
+        self.quat_ids = []
+        self.quat_name2id = {}
         for sensor_name, sensor_id in zip(self.sensor_name2id.keys(), self.sensor_name2id.values()):
-            if sensor_name in imus_list:
-                self.imu_ids.append(sensor_id)
-                new_imu = {sensor_name: sensor_id}
-                self.imu_name2id.update(new_imu)
+            if self.model.sensor_type[sensor_id] == "mjSENS_ACCELEROMETER":
+                self.accel_ids.append(sensor_id)
+                new_accel = {sensor_name: sensor_id}
+                self.accel_name2id.update(new_accel)
+            elif self.model.sensor_type[sensor_id] == "mjSENS_GYRO":
+                self.gyro_ids.append(sensor_id)
+                new_gyro = {sensor_name: sensor_id}
+                self.gyro_name2id.update(new_gyro)
+            elif self.model.sensor_type[sensor_id] == "mjSENS_FRAMEQUAT":
+                self.quat_ids.append(sensor_id)
+                new_quat = {sensor_name: sensor_id}
+                self.quat_name2id.update(new_quat)
+        imu_id = 0
+        is_found = False
+        for accel_name, accel_id in zip(self.accel_name2id.keys(), self.accel_name2id.values()):
+            for gyro_name, gyro_id in zip(self.gyro_name2id.keys(), self.gyro_name2id.values()):
+                for quat_name, quat_id in zip(self.quat_name2id.keys(), self.quat_name2id.values()):
+                    if self.model.sensor_objid[accel_id] == self.model.sensor_objid[gyro_id] and \
+                            self.model.sensor_objid[accel_id] == self.model.sensor_objid[quat_id]:
+                        new_imu = { "accel" : {accel_name : accel_id},
+                                    "gyro" : {gyro_name : gyro_id},
+                                    "quat" : {quat_name : quat_id} }
+                        if self.model.sensor_objtype[accel_id] == "mjOBJ_SITE":
+                            site_id = self.model.sensor_objid[accel_id]
+                            imu_name = mujoco.mj_id2name(self.model, mujoco.mjtObj.mjOBJ_SITE, site_id)
+                            self.imu_name2ids.update({imu_name : new_imu})
+                            is_found = True
+                            break
+                if is_found:
+                    is_found = False
+                    break
 
         self.initial_actuator_positions = initial_actuator_positions
 
@@ -58,22 +94,22 @@ class Robot:
         self.imus = []
 
         for passive_joint_id, joint_name in zip(self.passive_joint_ids, self.get_passive_joint_names()):
-            self.passive_joints[joint_name] = PassiveJoint(model, data, passive_joint_id)
+            self.passive_joints[joint_name] = PassiveJoint(self.model, self.data, passive_joint_id)
         for actuator_id, actuator_name in zip(self.actuator_ids, self.get_actuator_names()):
             '''
             name="RHipYaw" joint="RHipYaw_joint"
             '''
             joint_name = actuator_name + "_joint"
             joint_id = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_JOINT, joint_name)
-            self.actuators[actuator_name] = Actuator(model, data, actuator_id, joint_id)  # VSM
+            self.actuators[actuator_name] = Actuator(self.model, self.data, actuator_id, joint_id)  # VSM
                                                             # joint info should be inside actuator info
         for camera_id, camera_name in zip(self.camera_ids, self.get_camera_names()):
-            self.cameras[camera_name] = Camera(model, data, camera_id)
+            self.cameras[camera_name] = Camera(self.model, self.data, camera_id)
         for pressure_sensor_id, pressure_sensor_name in zip(self.pressure_sensor_ids, \
                                                             pressure_sensors_list):
-            self.pressure_sensors[pressure_sensor_name] = PressureSensor(model, data, pressure_sensor_id)
-        for imu_id, imu_name in zip(self.imu_ids, self.get_imu_names()):
-            self.imus[imu_name] = Imu(model, data, imu_id)
+            self.pressure_sensors[pressure_sensor_name] = PressureSensor(self.model, self.data, pressure_sensor_id)
+        for imu_name in enumerate(self.get_imu_names()):
+            self.imus[imu_name] = Imu(self.model, self.data, self.imu_name2ids[imu_name])
     
 
     def set_dynamics(self, contact_damping=-1.0, contact_stiffness=-1.0, lateral_friction=1,
@@ -125,9 +161,6 @@ class Robot:
         position, orientation = self.get_robot_pose()
         rpy = self.quat2rpy(orientation)
         return position, rpy
-    def get_imu_quaternion(self, imu_name):
-        return self.get_sensor_value(imu_name)
-        pass
     def get_link_pose(self, link_name):
         position = self.data.body(link_name).xpos
         orientation = self.data.body(link_name).xquat
@@ -136,12 +169,12 @@ class Robot:
         '''
         Fucking angle systems
         '''
-        velocities = self.data.body(base_link).cvel
-        lin_vel = (velocities[3], velocities[4], velocities[5])
-        ang_vel = (velocities[0], velocities[1], velocities[2])
         result = np.zeros(6, dtype=np.float64)
-        mujoco.mj_objectVelocity(self.model, self.data, mujoco.mjtObj.mjOBJ_OBJECT,
+        mujoco.mj_objectVelocity(self.model, self.data, mujoco.mjtObj.mjOBJ_BODY,
                                                             base_link_id, result, 0)
+        angular_velocity = (result[0], result[1], result[2])
+        linear_velocity = (result[3], result[4], result[5])
+        return linear_velocity, angular_velocity
         # VSM
         # return result or lin_vel, angl_vel
     
@@ -155,7 +188,7 @@ class Robot:
     def get_camera_names(self):  # added
         return list(self.camera_name2id.keys())
     def get_imu_names(self):  # added
-        return list(self.imu_name2id.keys())
+        return list(self.imu_name2ids.keys())
     
     # Interaction with robot's actuators and joints
     def randomize_joints(self, torque_bounds, vel_bounds):
@@ -217,6 +250,10 @@ class Robot:
         ang_velocity = velocity[:3]
         return position, quat, lin_velocity, ang_velocity
     
+    # Interaction with robot's IMUs
+    def get_imu_quaternion(self, imu_name):
+        return self.imus[imu_name].get_imu()
+
     # Interaction with robot's pressure filters
     def set_filter_params(self, cutoff, order ): # in ros interface
         pass
@@ -237,11 +274,21 @@ class Robot:
 
     # Applying forces to robot
     def apply_force(self, body_id, force, position):
-        pass
+        torque = [0, 0, 0]
+        mujoco.mj_applyFT(self.model, self.data, force, torque, position,
+                                        body_id, self.data.qfrc_actuator)
     def apply_external_force_to_base(self, force):
-        pass
+        torque = np.array([0,0,0], dtype=np.float64)
+        position = self.data.body(base_link).xpos
+        body_id = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_BODY, base_link)
+        mujoco.mj_applyFT(self.model, self.data, force, torque, position,
+                                        body_id, self.data.qfrc_applied)
     def apply_external_torque_to_base(self, torque):
-        pass
+        force = np.array([0,0,0], dtype=np.float64)
+        position = self.data.body(base_link).xpos
+        body_id = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_BODY, base_link)
+        mujoco.mj_applyFT(self.model, self.data, force, torque, position,
+                                        body_id, self.data.qfrc_applied)
 
     def rpy2quat(self, rpy):
         quat = [0, 0, 0, 0] # VSM
