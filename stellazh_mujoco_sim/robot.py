@@ -19,6 +19,8 @@ class Robot:
                                                         site_ids, initial_actuator_positions):
         self.model = model
         self.data = data
+
+        # getting passive_joint, actuator, camera, sitenames by id
         self.passive_joint_ids = passive_joint_ids
         self.passive_joint_name2id = {mujoco.mj_id2name(self.model, mujoco.mjtObj.mjOBJ_JOINT, \
                                       passive_joint_id): passive_joint_id for passive_joint_id \
@@ -35,66 +37,26 @@ class Robot:
         self.site_ids = site_ids
         self.site_name2id = {mujoco.mj_id2name(self.model, mujoco.mjtObj.mjOBJ_SITE, \
                                         site_id): site_id for site_id in self.site_ids}
-
-        self.pressure_sensor_ids = []
-        self.pressure_sensor_name2id = {}
-        for sensor_name, sensor_id in zip(self.sensor_name2id.keys(), self.sensor_name2id.values()):
-            if sensor_name in pressure_sensors_list:
-                self.pressure_sensor_ids.append(sensor_id)
-                new_pressure_sensor = {sensor_name: sensor_id}
-                self.pressure_sensor_name2id.update(new_pressure_sensor)
         
-        # FUCKING IMU
+        # getting imus and pressure sensors ids and names
         self.imu_name2ids = {}
         self.accel_ids = []
-        self.accel_name2id = {}
+        self.accel_site_ids = []
         self.gyro_ids = []
-        self.gyro_name2id = {}
+        self.gyro_site_ids = []
         self.quat_ids = []
-        self.quat_name2id = {}
-        for sensor_name, sensor_id in zip(self.sensor_name2id.keys(), self.sensor_name2id.values()):
-            if self.model.sensor_type[sensor_id] == "mjSENS_ACCELEROMETER":
-                self.accel_ids.append(sensor_id)
-                new_accel = {sensor_name: sensor_id}
-                self.accel_name2id.update(new_accel)
-            elif self.model.sensor_type[sensor_id] == "mjSENS_GYRO":
-                self.gyro_ids.append(sensor_id)
-                new_gyro = {sensor_name: sensor_id}
-                self.gyro_name2id.update(new_gyro)
-            elif self.model.sensor_type[sensor_id] == "mjSENS_FRAMEQUAT":
-                self.quat_ids.append(sensor_id)
-                new_quat = {sensor_name: sensor_id}
-                self.quat_name2id.update(new_quat)
-        imu_id = 0
-        is_found = False
-        for accel_name, accel_id in zip(self.accel_name2id.keys(), self.accel_name2id.values()):
-            for gyro_name, gyro_id in zip(self.gyro_name2id.keys(), self.gyro_name2id.values()):
-                for quat_name, quat_id in zip(self.quat_name2id.keys(), self.quat_name2id.values()):
-                    if self.model.sensor_objid[accel_id] == self.model.sensor_objid[gyro_id] and \
-                            self.model.sensor_objid[accel_id] == self.model.sensor_objid[quat_id]:
-                        new_imu = { "accel" : {accel_name : accel_id},
-                                    "gyro" : {gyro_name : gyro_id},
-                                    "quat" : {quat_name : quat_id} }
-                        if self.model.sensor_objtype[accel_id] == "mjOBJ_SITE":
-                            site_id = self.model.sensor_objid[accel_id]
-                            imu_name = mujoco.mj_id2name(self.model, mujoco.mjtObj.mjOBJ_SITE, site_id)
-                            self.imu_name2ids.update({imu_name : new_imu})
-                            is_found = True
-                            break
-                if is_found:
-                    is_found = False
-                    break
+        self.quat_site_ids = []
+        self.pressure_sensor_ids = []
+        self.pressure_sensor_name2id = {}
+        self.filling_sensors()
+        self.parsing_IMUs()
 
-        self.initial_actuator_positions = initial_actuator_positions
-
+        # initialising objects
         self.passive_joints = []
-        self.actuators = []
-        self.cameras = []
-        self.pressure_sensors = []
-        self.imus = []
-
         for passive_joint_id, joint_name in zip(self.passive_joint_ids, self.get_passive_joint_names()):
             self.passive_joints[joint_name] = PassiveJoint(self.model, self.data, passive_joint_id)
+        
+        self.actuators = []
         for actuator_id, actuator_name in zip(self.actuator_ids, self.get_actuator_names()):
             '''
             name="RHipYaw" joint="RHipYaw_joint"
@@ -103,14 +65,61 @@ class Robot:
             joint_id = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_JOINT, joint_name)
             self.actuators[actuator_name] = Actuator(self.model, self.data, actuator_id, joint_id)  # VSM
                                                             # joint info should be inside actuator info
+        self.cameras = []
         for camera_id, camera_name in zip(self.camera_ids, self.get_camera_names()):
             self.cameras[camera_name] = Camera(self.model, self.data, camera_id)
+        
+        self.pressure_sensors = []
         for pressure_sensor_id, pressure_sensor_name in zip(self.pressure_sensor_ids, \
                                                             pressure_sensors_list):
             self.pressure_sensors[pressure_sensor_name] = PressureSensor(self.model, self.data, pressure_sensor_id)
+        
+        self.imus = []
         for imu_name in enumerate(self.get_imu_names()):
             self.imus[imu_name] = Imu(self.model, self.data, self.imu_name2ids[imu_name])
+        
+        self.initial_actuator_positions = initial_actuator_positions
     
+    def parsing_IMUs(self):
+        sorted_accel_site_ids = self.accel_site_ids.sort()
+        sorted_gyro_site_ids = self.gyro_site_ids.sort()
+        sorted_quat_site_ids = self.quat_site_ids.sort()
+        
+        # finding acellerometrs, velocimetrs and frameposes on the same site
+        for i, site_id in enumerate(self.site_ids):
+            if site_id in sorted_accel_site_ids and \
+               site_id in sorted_gyro_site_ids and \
+               site_id in sorted_quat_site_ids:
+                accel_index = self.accel_site_ids.index(site_id)
+                accel_id = self.accel_ids[accel_index]
+                accel_name = mujoco.mj_id2name(self.model, mujoco.mjtObj.mjOBJ_SENSOR, accel_id)
+                gyro_index = self.gyro_site_ids.index(site_id)
+                gyro_id = self.gyro_ids[gyro_index]
+                gyro_name = mujoco.mj_id2name(self.model, mujoco.mjtObj.mjOBJ_SENSOR, gyro_id)
+                quat_index = self.quat_site_ids.index(site_id)
+                quat_id = self.quat_ids[quat_index]
+                quat_name = mujoco.mj_id2name(self.model, mujoco.mjtObj.mjOBJ_SENSOR, quat_id)
+                new_imu = { "accel" : {accel_name : accel_id},
+                                    "gyro" : {gyro_name : gyro_id},
+                                    "quat" : {quat_name : quat_id} }
+                imu_name = mujoco.mj_id2name(self.model, mujoco.mjtObj.mjOBJ_SITE, site_id)
+                self.imu_name2ids.update({imu_name : new_imu})
+
+    def filling_sensors(self):
+        for sensor_name, sensor_id in zip(self.sensor_name2id.keys(), self.sensor_name2id.values()):
+            if self.model.sensor_type[sensor_id] == "mjSENS_ACCELEROMETER":
+                self.accel_ids.append(sensor_id)
+                self.accel_site_ids.append(self.model.sensor_objid[sensor_id])
+            elif self.model.sensor_type[sensor_id] == "mjSENS_GYRO":
+                self.gyro_ids.append(sensor_id)
+                self.gyro_site_ids.append(self.model.sensor_objid[sensor_id])
+            elif self.model.sensor_type[sensor_id] == "mjSENS_FRAMEQUAT":
+                self.quat_ids.append(sensor_id)
+                self.quat_site_ids.append(self.model.sensor_objid[sensor_id])
+            elif self.model.sensor_type[sensor_id] == "mjSENS_FORCE":
+                self.pressure_sensor_ids.append(sensor_id)
+                new_pressure_sensor = {sensor_name: sensor_id}
+                self.pressure_sensor_name2id.update(new_pressure_sensor)
 
     def set_dynamics(self, contact_damping=-1.0, contact_stiffness=-1.0, lateral_friction=1,
                           spinning_friction=1, rolling_friction=1, restitution=0):
