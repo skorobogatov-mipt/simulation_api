@@ -2,6 +2,7 @@ from camera import Camera
 from actuator import Actuator
 from joint import PassiveJoint
 from pressure_sensor import PressureSensor
+from joint_sensor import JointSensor
 from imu import Imu
 import mujoco
 import numpy as np
@@ -15,30 +16,56 @@ base_link = "base_link"
 base_link_id = 1 # VSM
 
 class Robot:
-    def __init__(self, model, data, passive_joint_ids, actuator_ids, camera_ids, sensor_ids,
+    def __init__(self, model, data, joint_ids, actuator_ids, camera_ids, sensor_ids,
                                                         site_ids, initial_actuator_positions):
         self.model = model
         self.data = data
+        
+        # passive_joint_ids will be updated later
+        self.passive_joint_ids = joint_ids
 
-        # getting passive_joint, actuator, camera, sitenames by id
-        self.passive_joint_ids = passive_joint_ids
-        self.passive_joint_name2id = {mujoco.mj_id2name(self.model, mujoco.mjtObj.mjOBJ_JOINT, \
-                                      passive_joint_id): passive_joint_id for passive_joint_id \
-                                                                    in self.passive_joint_ids}
+        # parsing and initialize actuators
         self.actuator_ids = actuator_ids
         self.actuator_name2id = {mujoco.mj_id2name(self.model, mujoco.mjtObj.mjOBJ_ACTUATOR, \
                                 actuator_id): actuator_id for actuator_id in self.actuator_ids}
+        self.actuators = []
+        for actuator_id, actuator_name in zip(self.actuator_ids, self.get_actuator_names()):
+            '''
+            name="RHipYaw" joint="RHipYaw_joint"
+            '''
+            joint_name = actuator_name + "_joint"
+            joint_id = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_JOINT, joint_name)
+            self.passive_joint_ids.remove(joint_id) # if joint_id belongs to actuator, it should be removed from passive_joint_ids
+            self.actuators[actuator_name] = Actuator(self.model, self.data, actuator_id, joint_id)  # VSM
+                                                            # joint info should be inside actuator info
+        
+        # parsing and initialize joints
+        self.passive_joint_name2id = {mujoco.mj_id2name(self.model, mujoco.mjtObj.mjOBJ_JOINT, \
+                                      passive_joint_id): passive_joint_id for passive_joint_id \
+                                                                    in self.passive_joint_ids}
+        self.passive_joints = []
+        for passive_joint_id, joint_name in zip(self.passive_joint_ids, self.get_passive_joint_names()):
+            self.passive_joints[joint_name] = PassiveJoint(self.model, self.data, passive_joint_id)
+        
+        # parsing and initialize cameras
         self.camera_ids = camera_ids
         self.camera_name2id = {mujoco.mj_id2name(self.model, mujoco.mjtObj.mjOBJ_CAMERA, \
                                     camera_id): camera_id for camera_id in self.camera_ids}
+        self.cameras = []
+        for camera_id, camera_name in zip(self.camera_ids, self.get_camera_names()):
+            self.cameras[camera_name] = Camera(self.model, self.data, camera_id)
+        
+        # parsing sensors
         self.sensor_ids = sensor_ids
         self.sensor_name2id = {mujoco.mj_id2name(self.model, mujoco.mjtObj.mjOBJ_SENSOR, \
                                     sensor_id): sensor_id for sensor_id in self.sensor_ids}
+        
+        # parsing sites
         self.site_ids = site_ids
         self.site_name2id = {mujoco.mj_id2name(self.model, mujoco.mjtObj.mjOBJ_SITE, \
                                         site_id): site_id for site_id in self.site_ids}
         
-        # getting imus and pressure sensors ids and names
+        # parsing imus, jointpos_sensors, jointvel_sensors and pressure_sensors
         self.imu_name2ids = {}
         self.accel_ids = []
         self.accel_site_ids = []
@@ -48,37 +75,60 @@ class Robot:
         self.quat_site_ids = []
         self.pressure_sensor_ids = []
         self.pressure_sensor_name2id = {}
+        self.jointpos_sensor_ids = []
+        self.jointpos_sensor_name2id = []
+        self.jointvel_sensor_ids = []
+        self.jointvel_sensor_name2id = []
+        self.joint_sensor_name2id = {}
         self.filling_sensors()
         self.parsing_IMUs()
+        self.joint_sensor_name2id.update(self.jointpos_sensor_name2id)
+        self.joint_sensor_name2id.update(self.jointvel_sensor_name2id)
 
-        # initialising objects
-        self.passive_joints = []
-        for passive_joint_id, joint_name in zip(self.passive_joint_ids, self.get_passive_joint_names()):
-            self.passive_joints[joint_name] = PassiveJoint(self.model, self.data, passive_joint_id)
-        
-        self.actuators = []
-        for actuator_id, actuator_name in zip(self.actuator_ids, self.get_actuator_names()):
-            '''
-            name="RHipYaw" joint="RHipYaw_joint"
-            '''
-            joint_name = actuator_name + "_joint"
-            joint_id = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_JOINT, joint_name)
-            self.actuators[actuator_name] = Actuator(self.model, self.data, actuator_id, joint_id)  # VSM
-                                                            # joint info should be inside actuator info
-        self.cameras = []
-        for camera_id, camera_name in zip(self.camera_ids, self.get_camera_names()):
-            self.cameras[camera_name] = Camera(self.model, self.data, camera_id)
-        
+        # initialize pressure_sensors
         self.pressure_sensors = []
         for pressure_sensor_id, pressure_sensor_name in zip(self.pressure_sensor_ids, \
-                                                            pressure_sensors_list):
+                                                            self.get_pressure_sensor_names()):
             self.pressure_sensors[pressure_sensor_name] = PressureSensor(self.model, self.data, pressure_sensor_id)
         
+        # initialize imus
         self.imus = []
         for imu_name in enumerate(self.get_imu_names()):
             self.imus[imu_name] = Imu(self.model, self.data, self.imu_name2ids[imu_name])
+
+        self.joint_sensors = []
+        for joint_sensor_name in enumerate(self.get_joint_sensor_names()):
+            self.joint_sensors[joint_sensor_name] = JointSensor(self.model, self.data, self.joint_sensor_name2id[joint_sensor_name])
         
         self.initial_actuator_positions = initial_actuator_positions
+
+    def filling_sensors(self):
+        for sensor_name, sensor_id in zip(self.sensor_name2id.keys(), self.sensor_name2id.values()):
+            if self.model.sensor_type[sensor_id] == "mjSENS_ACCELEROMETER":
+                self.accel_ids.append(sensor_id)
+                self.accel_site_ids.append(self.model.sensor_objid[sensor_id])
+            elif self.model.sensor_type[sensor_id] == "mjSENS_GYRO":
+                self.gyro_ids.append(sensor_id)
+                self.gyro_site_ids.append(self.model.sensor_objid[sensor_id])
+            elif self.model.sensor_type[sensor_id] == "mjSENS_FRAMEQUAT":
+                self.quat_ids.append(sensor_id)
+                self.quat_site_ids.append(self.model.sensor_objid[sensor_id])
+            elif self.model.sensor_type[sensor_id] == "mjSENS_FORCE":
+                self.pressure_sensor_ids.append(sensor_id)
+                new_pressure_sensor = {sensor_name: sensor_id}
+                self.pressure_sensor_name2id.update(new_pressure_sensor)
+            elif self.model.sensor_type[sensor_id] == "mjSENS_JOINTPOS":
+                self.jointpos_sensor_ids.append(sensor_id)
+                new_jointpos_sensor = {sensor_name: sensor_id}
+                self.jointpos_sensor_name2id.update(new_jointpos_sensor)
+            elif self.model.sensor_type[sensor_id] == "mjSENS_JOINTVEL":
+                self.jointvel_sensor_ids.append(sensor_id)
+                new_jointvel_sensor = {sensor_name: sensor_id}
+                self.jointvel_sensor_name2id.update(new_jointvel_sensor)
+            elif self.model.sensor_type[sensor_id] == "mjSENS_JOINTPOS":
+                self.jointpos_sensor_ids.append(sensor_id)
+                new_jointpos_sensor = {sensor_name: sensor_id}
+                self.jointpos_sensor_name2id.update(new_jointpos_sensor)
     
     def parsing_IMUs(self):
         sorted_accel_site_ids = self.accel_site_ids.sort()
@@ -104,22 +154,9 @@ class Robot:
                                     "quat" : {quat_name : quat_id} }
                 imu_name = mujoco.mj_id2name(self.model, mujoco.mjtObj.mjOBJ_SITE, site_id)
                 self.imu_name2ids.update({imu_name : new_imu})
-
-    def filling_sensors(self):
-        for sensor_name, sensor_id in zip(self.sensor_name2id.keys(), self.sensor_name2id.values()):
-            if self.model.sensor_type[sensor_id] == "mjSENS_ACCELEROMETER":
-                self.accel_ids.append(sensor_id)
-                self.accel_site_ids.append(self.model.sensor_objid[sensor_id])
-            elif self.model.sensor_type[sensor_id] == "mjSENS_GYRO":
-                self.gyro_ids.append(sensor_id)
-                self.gyro_site_ids.append(self.model.sensor_objid[sensor_id])
-            elif self.model.sensor_type[sensor_id] == "mjSENS_FRAMEQUAT":
-                self.quat_ids.append(sensor_id)
-                self.quat_site_ids.append(self.model.sensor_objid[sensor_id])
-            elif self.model.sensor_type[sensor_id] == "mjSENS_FORCE":
-                self.pressure_sensor_ids.append(sensor_id)
-                new_pressure_sensor = {sensor_name: sensor_id}
-                self.pressure_sensor_name2id.update(new_pressure_sensor)
+        sorted_accel_site_ids.clear()
+        sorted_gyro_site_ids.clear()
+        sorted_quat_site_ids.clear()
 
     def set_dynamics(self, contact_damping=-1.0, contact_stiffness=-1.0, lateral_friction=1,
                           spinning_friction=1, rolling_friction=1, restitution=0):
@@ -196,8 +233,12 @@ class Robot:
         return list(self.sensor_name2id.keys())
     def get_camera_names(self):  # added
         return list(self.camera_name2id.keys())
+    def get_pressure_sensor_names(self):
+        return list(self.pressure_sensor_name2id.keys())
     def get_imu_names(self):  # added
         return list(self.imu_name2ids.keys())
+    def get_joint_sensor_names(self):
+        return list(self.joint_sensor_name2id.keys())
     
     # Interaction with robot's actuators and joints
     def randomize_joints(self, torque_bounds, vel_bounds):
@@ -234,6 +275,10 @@ class Robot:
         if name in self.get_passive_joint_names():
             return self.passive_joints[name].get_state()    
         return self.actuators[name].get_state()
+    
+    def get_joint_sensor_value(self, name):
+        self.joint_sensors[name].get_sensor_value()
+
     def get_target_actuator_value(self, name): # get actuator control
         '''
         By ctrl
