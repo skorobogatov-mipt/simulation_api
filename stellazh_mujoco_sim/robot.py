@@ -28,7 +28,7 @@ class Robot:
         self.actuator_ids = actuator_ids
         self.actuator_name2id = {mujoco.mj_id2name(self.model, mujoco.mjtObj.mjOBJ_ACTUATOR, \
                                 actuator_id): actuator_id for actuator_id in self.actuator_ids}
-        self.actuators = []
+        self.actuators = {}
         for actuator_id, actuator_name in zip(self.actuator_ids, self.get_actuator_names()):
             '''
             name="RHipYaw" joint="RHipYaw_joint"
@@ -43,7 +43,7 @@ class Robot:
         self.passive_joint_name2id = {mujoco.mj_id2name(self.model, mujoco.mjtObj.mjOBJ_JOINT, \
                                       passive_joint_id): passive_joint_id for passive_joint_id \
                                                                     in self.passive_joint_ids}
-        self.passive_joints = []
+        self.passive_joints = {}
         for passive_joint_id, joint_name in zip(self.passive_joint_ids, self.get_passive_joint_names()):
             self.passive_joints[joint_name] = PassiveJoint(self.model, self.data, passive_joint_id)
         
@@ -51,7 +51,7 @@ class Robot:
         self.camera_ids = camera_ids
         self.camera_name2id = {mujoco.mj_id2name(self.model, mujoco.mjtObj.mjOBJ_CAMERA, \
                                     camera_id): camera_id for camera_id in self.camera_ids}
-        self.cameras = []
+        self.cameras = {}
         for camera_id, camera_name in zip(self.camera_ids, self.get_camera_names()):
             self.cameras[camera_name] = Camera(self.model, self.data, camera_id)
         
@@ -86,17 +86,17 @@ class Robot:
         self.joint_sensor_name2id.update(self.jointvel_sensor_name2id)
 
         # initialize pressure_sensors
-        self.pressure_sensors = []
+        self.pressure_sensors = {}
         for pressure_sensor_id, pressure_sensor_name in zip(self.pressure_sensor_ids, \
                                                             self.get_pressure_sensor_names()):
             self.pressure_sensors[pressure_sensor_name] = PressureSensor(self.model, self.data, pressure_sensor_id)
         
         # initialize imus
-        self.imus = []
+        self.imus = {}
         for imu_name in enumerate(self.get_imu_names()):
             self.imus[imu_name] = Imu(self.model, self.data, self.imu_name2ids[imu_name])
 
-        self.joint_sensors = []
+        self.joint_sensors = {}
         for joint_sensor_name in enumerate(self.get_joint_sensor_names()):
             self.joint_sensors[joint_sensor_name] = JointSensor(self.model, self.data, self.joint_sensor_name2id[joint_sensor_name])
         
