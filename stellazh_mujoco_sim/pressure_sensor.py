@@ -1,4 +1,4 @@
-import signal
+from scipy import signal
 import mujoco
 import numpy as np
 
@@ -12,9 +12,11 @@ class PressureSensor:
         self.body_id = self.model.site_bodyid[self.site_id]
         self.body_name = mujoco.mj_id2name(self.model, mujoco.mjtObj.mjOBJ_BODY, \
                                       self.body_id)
+        print(self.body_name)
         nyq = 240 * 0.5  # nyquist frequency from simulation frequency TODO: stop hardcode
         normalized_cutoff = cutoff / nyq  # cutoff freq in hz
-        self.filter_b, self.filter_a = signal.butter(order, normalized_cutoff, btype='low')
+        # self.filter_b, self.filter_a = signal.butter(order, normalized_cutoff, btype='low')
+        self.filter_b, self.filter_a = signal.butter(1, 0.5, btype='low')
         self.filter_state = None
         self.reset()
         self.unfiltered = 0

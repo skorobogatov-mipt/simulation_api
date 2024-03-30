@@ -9,7 +9,7 @@ class Actuator:
         self.ctrl_id = ctrl_identificator
         self.actuator_id = joint_identificator # int or str
         self.state = []
-        self.control_type = None
+        self.control_type = 'position'
         self.control_dict = {"position": 0, "velocity": 1, "torque": 3} # "torque": 2 or 3
         self.control = self.control_dict[self.control_type]
 

@@ -3,7 +3,7 @@ import mujoco
 
 
 class JointSensor:
-    def __init__(self, model, data, sensor_id, sensor_type):
+    def __init__(self, model, data, sensor_id):
         self.model = model
         self.data = data
         self.sensor_id = sensor_id

@@ -7,6 +7,7 @@ from imu import Imu
 import mujoco
 import numpy as np
 import math
+import copy
 
 # VSM FROM JSON?
 pressure_sensors_list = []
@@ -16,11 +17,11 @@ base_link = "base_link"
 base_link_id = 1 # VSM
 
 class Robot:
-    def __init__(self, model, data, joint_ids, actuator_ids, camera_ids, sensor_ids,
+    def __init__(self, model, data, renderer, joint_ids, actuator_ids, camera_ids, sensor_ids,
                                                         site_ids, initial_actuator_positions):
         self.model = model
         self.data = data
-        
+        self.renderer = renderer
         # passive_joint_ids will be updated later
         self.passive_joint_ids = joint_ids
 
@@ -33,8 +34,10 @@ class Robot:
             '''
             name="RHipYaw" joint="RHipYaw_joint"
             '''
+            print(actuator_name)
             joint_name = actuator_name + "_joint"
             joint_id = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_JOINT, joint_name)
+            print(joint_id)
             self.passive_joint_ids.remove(joint_id) # if joint_id belongs to actuator, it should be removed from passive_joint_ids
             self.actuators[actuator_name] = Actuator(self.model, self.data, actuator_id, joint_id)  # VSM
                                                             # joint info should be inside actuator info
@@ -53,7 +56,7 @@ class Robot:
                                     camera_id): camera_id for camera_id in self.camera_ids}
         self.cameras = {}
         for camera_id, camera_name in zip(self.camera_ids, self.get_camera_names()):
-            self.cameras[camera_name] = Camera(self.model, self.data, camera_id)
+            self.cameras[camera_name] = Camera(self.model, self.data, self.renderer, camera_id)
         
         # parsing sensors
         self.sensor_ids = sensor_ids
@@ -76,9 +79,9 @@ class Robot:
         self.pressure_sensor_ids = []
         self.pressure_sensor_name2id = {}
         self.jointpos_sensor_ids = []
-        self.jointpos_sensor_name2id = []
+        self.jointpos_sensor_name2id = {}
         self.jointvel_sensor_ids = []
-        self.jointvel_sensor_name2id = []
+        self.jointvel_sensor_name2id = {}
         self.joint_sensor_name2id = {}
         self.filling_sensors()
         self.parsing_IMUs()
@@ -87,54 +90,54 @@ class Robot:
 
         # initialize pressure_sensors
         self.pressure_sensors = {}
+        cutoff, order = 20, 1
         for pressure_sensor_id, pressure_sensor_name in zip(self.pressure_sensor_ids, \
                                                             self.get_pressure_sensor_names()):
-            self.pressure_sensors[pressure_sensor_name] = PressureSensor(self.model, self.data, pressure_sensor_id)
+            self.pressure_sensors[pressure_sensor_name] = PressureSensor(self.model, self.data, \
+                                                                         pressure_sensor_id, cutoff, order)
         
         # initialize imus
         self.imus = {}
-        for imu_name in enumerate(self.get_imu_names()):
+        for _, imu_name in enumerate(self.get_imu_names()):
             self.imus[imu_name] = Imu(self.model, self.data, self.imu_name2ids[imu_name])
 
         self.joint_sensors = {}
-        for joint_sensor_name in enumerate(self.get_joint_sensor_names()):
+        for _, joint_sensor_name in enumerate(self.get_joint_sensor_names()):
             self.joint_sensors[joint_sensor_name] = JointSensor(self.model, self.data, self.joint_sensor_name2id[joint_sensor_name])
         
         self.initial_actuator_positions = initial_actuator_positions
 
     def filling_sensors(self):
-        for sensor_name, sensor_id in zip(self.sensor_name2id.keys(), self.sensor_name2id.values()):
-            if self.model.sensor_type[sensor_id] == "mjSENS_ACCELEROMETER":
+        for sensor_name, sensor_id in self.sensor_name2id.items():
+            if self.model.sensor_type[sensor_id] == 1:      # mjSENS_ACCELEROMETER
                 self.accel_ids.append(sensor_id)
                 self.accel_site_ids.append(self.model.sensor_objid[sensor_id])
-            elif self.model.sensor_type[sensor_id] == "mjSENS_GYRO":
+            elif self.model.sensor_type[sensor_id] == 3:    # mjSENS_GYRO
                 self.gyro_ids.append(sensor_id)
                 self.gyro_site_ids.append(self.model.sensor_objid[sensor_id])
-            elif self.model.sensor_type[sensor_id] == "mjSENS_FRAMEQUAT":
+            elif self.model.sensor_type[sensor_id] == 26:   # mjSENS_FRAMEQUAT
                 self.quat_ids.append(sensor_id)
                 self.quat_site_ids.append(self.model.sensor_objid[sensor_id])
-            elif self.model.sensor_type[sensor_id] == "mjSENS_FORCE":
+            elif self.model.sensor_type[sensor_id] == 4:    # mjSENS_FORCE
                 self.pressure_sensor_ids.append(sensor_id)
                 new_pressure_sensor = {sensor_name: sensor_id}
                 self.pressure_sensor_name2id.update(new_pressure_sensor)
-            elif self.model.sensor_type[sensor_id] == "mjSENS_JOINTPOS":
+            elif self.model.sensor_type[sensor_id] == 9:    # mjSENS_JOINTPOS
                 self.jointpos_sensor_ids.append(sensor_id)
                 new_jointpos_sensor = {sensor_name: sensor_id}
                 self.jointpos_sensor_name2id.update(new_jointpos_sensor)
-            elif self.model.sensor_type[sensor_id] == "mjSENS_JOINTVEL":
+            elif self.model.sensor_type[sensor_id] == 10:   # mjSENS_JOINTVEL
                 self.jointvel_sensor_ids.append(sensor_id)
                 new_jointvel_sensor = {sensor_name: sensor_id}
                 self.jointvel_sensor_name2id.update(new_jointvel_sensor)
-            elif self.model.sensor_type[sensor_id] == "mjSENS_JOINTPOS":
-                self.jointpos_sensor_ids.append(sensor_id)
-                new_jointpos_sensor = {sensor_name: sensor_id}
-                self.jointpos_sensor_name2id.update(new_jointpos_sensor)
     
     def parsing_IMUs(self):
-        sorted_accel_site_ids = self.accel_site_ids.sort()
-        sorted_gyro_site_ids = self.gyro_site_ids.sort()
-        sorted_quat_site_ids = self.quat_site_ids.sort()
-        
+        sorted_accel_site_ids = copy.copy(self.accel_site_ids)
+        sorted_accel_site_ids.sort()
+        sorted_gyro_site_ids = copy.copy(self.gyro_site_ids)
+        sorted_gyro_site_ids.sort()
+        sorted_quat_site_ids = copy.copy(self.quat_site_ids)
+        sorted_quat_site_ids.sort()
         # finding acellerometrs, velocimetrs and frameposes on the same site
         for i, site_id in enumerate(self.site_ids):
             if site_id in sorted_accel_site_ids and \
