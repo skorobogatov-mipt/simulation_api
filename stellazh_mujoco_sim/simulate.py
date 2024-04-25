@@ -7,17 +7,19 @@ import PIL.Image
 import matplotlib.pyplot as plt
 import time
 import cv2
+import numpy as np
+import json
 
 class Simulation:
-    def __init__(self, xml_path_to_scene, xml_paths_to_robots, gui=True, gravity=True):
-        self.xml_path_to_scene = xml_path_to_scene
+    def __init__(self, config_file, gui=True, gravity=True):
+        self.config_file = config_file
+        self.scene_objects = None
         self.arena = None
         self.physics = None
         self.model = None
         self.data = None
 
-        self.xml_paths_to_robots = xml_paths_to_robots
-        self.num_robot = len(xml_paths_to_robots)
+        self.num_robot = None
 
         self.gui = gui
         self.gravity = gravity
@@ -28,16 +30,20 @@ class Simulation:
         '''
         Important to pause simulation while load_models() is running
         '''
-        
         self.load_models()
 
         self.robots = {}
         self.robot_names = []
-        self.robot2max_joint_id = {}        # {stellazh: 26, roki: 52} -> stellazh_joints: 0, ..., 26; roki_joints: 27, ..., 52
-        self.robot2max_ctrl_id = {}         # {stellazh: 17, roki: 42} -> stellazh_actuators: 0, ..., 17; roki_actuators: 18, ..., 42
-        self.robot2max_camera_id = {}       # {stellazh: 1, roki: 2} -> stellazh_cameras: 0, 1; roki_cameras: 2
-        self.robot2max_sensor_id = {}       # {stellazh: 56} -> stellazh_sensors: 0, ..., 56
-        self.robot2max_site_id = {}         # {stellazh: 10} -> stellazh_sites: 0, ..., 10
+        self.robot2max_joint_id = {}
+        # Example: {stellazh: 26, roki: 52} -> stellazh_joints: 0, ..., 26; roki_joints: 27, ..., 52
+        self.robot2max_ctrl_id = {}
+        # Example: {stellazh: 17, roki: 42} -> stellazh_actuators: 0, ..., 17; roki_actuators: 18, ..., 42
+        self.robot2max_camera_id = {}
+        # Example: {stellazh: 1, roki: 2} -> stellazh_cameras: 0, 1; roki_cameras: 2
+        self.robot2max_sensor_id = {}
+        # Example: {stellazh: 56} -> stellazh_sensors: 0, ..., 56
+        self.robot2max_site_id = {}
+        # Example: {stellazh: 10} -> stellazh_sites: 0, ..., 10
         
         self.robot2init_actuator_poses = {} # {stellazh: (np.pi / 4, ..., np.pi / 3)} tuple of initial poses of all actuators of each robot
         self.robot2init_actuator_poses['stellazh'] = {"RHipRoll": -5,
@@ -64,6 +70,7 @@ class Simulation:
                                                     "HeadPitch": 0                
                                                     }
         self.robot2init_actuator_poses['roki'] = {}
+        self.robot2init_actuator_poses['ball'] = {}
         self.get_robot_elements()
         self.add_robots()
 
@@ -80,9 +87,13 @@ class Simulation:
         pass
     def set_gravity(self, active):
         pass
-
+    def load_config(self):
+        with open(self.config_file, 'r') as f:
+            self.scene_objects = json.load(f)
+        self.num_robot = len(self.scene_objects["Robots"].keys())
     def load_models(self):
-        self.arena = mjcf.from_path(self.xml_path_to_scene)
+        self.load_config()
+        self.arena = mjcf.from_path(self.scene_objects["Scene"]["path_to_xml"])
         self.add_robot_models()
         
         self.physics = mjcf.Physics.from_mjcf_model(self.arena)
@@ -93,15 +104,29 @@ class Simulation:
         if self.gravity:
            self.model.opt.gravity = (0, 0, -9.81)
     def add_robot_models(self, physics_active=True):
-        spawn_pos = [(0.0, 0.0, 0.8), (1.0, 0.0, 0.4)]
-        for i, robot_path in enumerate(self.xml_paths_to_robots):
-            robot = mjcf.from_path(robot_path)
-            site_name = "attachment_site_" + str(i)
-            spawn_site = self.arena.worldbody.add('site', name=site_name, pos=spawn_pos[i], quat="1. 0. 0. 1.")
-            frame = spawn_site.attach(robot) #.add('freejoint', name='floating_base_joint').add('inertial', fullinertia="0.00065536 0.00083575 0.00122054 9.2e-07 4.771e-05 -3.8e-07", pos="-0.005217639693257018 0.026389449639372318 0.049232642874940134", mass="0.6978470671486154")
-            if robot_path == "/home/ss21mipt/stellazh/stellazh-description/mjcf/roki.xml":
-                frame.add('inertial', fullinertia="0.00065536 0.00083575 0.00122054 9.2e-07 4.771e-05 -3.8e-07", pos="-0.005217639693257018 0.026389449639372318 0.049232642874940134", mass="0.6978470671486154")
-            frame.add('freejoint', name='floating_base_joint')
+        site_index = 0
+        for i, robot_name in enumerate(self.scene_objects["Robots"].keys()):
+            robot_path = self.scene_objects["Robots"][robot_name]["path_to_xml"]
+            for robot_index in range(self.scene_objects["Robots"][robot_name]["num_of_robots"]):
+                robot = mjcf.from_path(robot_path)
+                site_name = "attachment_site_" + str(site_index)
+                spawn_pose = self.scene_objects["Robots"][robot_name]["spawn_pose"]
+                spawn_pose[1] += robot_index
+                spawn_site = self.arena.worldbody.add('site', name=site_name, pos=spawn_pose, \
+                                                    quat="1. 0. 0. 1.")
+                frame = spawn_site.attach(robot)
+                '''
+                TODO: remove hardcode  <-> make all xml files similar
+                '''
+                if robot_path == "/home/ss21mipt/stellazh/stellazh-description/mjcf/roki.xml":
+                    frame.add('inertial', fullinertia="0.00065536 0.00083575 0.00122054 9.2e-07 4.771e-05 -3.8e-07", \
+                            pos="-0.005217639693257018 0.026389449639372318 0.049232642874940134", mass="0.6978470671486154")
+                elif robot_path == "/home/ss21mipt/stellazh/stellazh-description/mjcf/ball.xml":
+                    frame.add('inertial', fullinertia="0.00018851 4.543e-05 0.0001986 1e-08 1.32e-06 8e-08", \
+                            mass="0.015761065350197656", pos = "0 0 0.")
+                    
+                frame.add('freejoint', name='floating_base_joint')
+                site_index += 1
     def get_robot_elements(self):
         self.get_robot_names()
         self.get_robot_joints()
@@ -120,15 +145,20 @@ class Simulation:
         first_site_id = self.num_robot
         print(self.robot_names)
         for i, robot_name in enumerate(self.robot_names):
+            base_link_name = robot_name + '/'
+            floating_base_joint_name = base_link_name + 'floating_base_joint/' # standard naming
+            print(floating_base_joint_name)
             joint_ids, first_joint_id = self.get_robot_joint_ids(robot_name, first_joint_id)
             actuator_ids, first_actuator_id = self.get_robot_actuator_ids(robot_name, first_actuator_id)
             camera_ids, first_camera_id = self.get_robot_camera_ids(robot_name, first_camera_id)
             sensor_ids, first_sensor_id = self.get_robot_sensor_ids(robot_name, first_sensor_id)
             site_ids, first_site_id = self.get_robot_site_ids(robot_name, first_site_id)
             print(joint_ids, actuator_ids)
-            self.robots[robot_name] = Robot(self.model, self.data, self.renderer, joint_ids, actuator_ids, \
+            print(robot_name)
+            self.robots[robot_name] = Robot(self.model, self.data, self.renderer, base_link_name, \
+                                            floating_base_joint_name, joint_ids, actuator_ids, \
                                             camera_ids, sensor_ids, site_ids, \
-                                            self.robot2init_actuator_poses[robot_name])
+                                            self.robot2init_actuator_poses[robot_name.split('_')[0]])
     def get_robot_joint_ids(self, robot_name, first_joint_id):
         joint_ids = []
         if robot_name in self.robot2max_joint_id.keys():
@@ -240,12 +270,18 @@ class Simulation:
         pass
 
 if __name__ == '__main__':
-    xml_path_to_scene = "/home/ss21mipt/stellazh/ros_ws/src/stellazh-description/mjcf/scene.xml"
-    xml_paths_to_robots = ["/home/ss21mipt/stellazh/ros_ws/src/stellazh-description/mjcf/stellazh.xml", "/home/ss21mipt/stellazh/stellazh-description/mjcf/roki.xml"]
-    # xml_paths_to_robots = ["/home/ss21mipt/stellazh/stellazh-description/mjcf/roki.xml"] 
-    simulation = Simulation(xml_path_to_scene, xml_paths_to_robots)
+    config_file = "setup.json"
+    simulation = Simulation(config_file)
     attachment_site = mujoco.mj_id2name(simulation.model, mujoco.mjtObj.mjOBJ_SITE, 2)
-    print(simulation.model.nsensor)
-    print(mujoco.mj_id2name(simulation.model, mujoco.mjtObj.mjOBJ_SENSOR, 57))
+    for i in range(simulation.model.njnt):
+        print(mujoco.mj_id2name(simulation.model, mujoco.mjtObj.mjOBJ_JOINT, i))
+    t = 0.
+    pos = np.sin(t)
+    print(simulation.robots.keys())
     while True:
+        simulation.robots["roki"].set_robot_pose([0., 0., 0.3], [0., 0., 0., 1.])
+        
+        simulation.robots["roki"].actuators["roki/left_shoulder_pitch"].set_value(np.sin(t))
+        t += 0.1
+
         simulation.step()

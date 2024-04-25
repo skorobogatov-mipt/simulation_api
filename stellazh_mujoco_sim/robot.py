@@ -9,19 +9,14 @@ import numpy as np
 import math
 import copy
 
-# VSM FROM JSON?
-pressure_sensors_list = []
-imus_list = []
-floating_base_joint = "floating_base_joint"
-base_link = "base_link"
-base_link_id = 1 # VSM
-
 class Robot:
-    def __init__(self, model, data, renderer, joint_ids, actuator_ids, camera_ids, sensor_ids,
+    def __init__(self, model, data, renderer, base_link_name, floating_base_joint_name, joint_ids, actuator_ids, camera_ids, sensor_ids,
                                                         site_ids, initial_actuator_positions):
         self.model = model
         self.data = data
         self.renderer = renderer
+        self.base_link_name = base_link_name
+        self.floating_base_joint_name = floating_base_joint_name
         # passive_joint_ids will be updated later
         self.passive_joint_ids = joint_ids
 
@@ -177,10 +172,10 @@ class Robot:
 
     # Interaction with the robot    WITHOUT SENSORS
     def set_robot_pose(self, position, orientation):
-        self.data.joint(floating_base_joint).qpos = position + orientation
+        self.data.joint(self.floating_base_joint_name).qpos = position + orientation
     def reset_robot_pose(self, position, orientation, reset_actuators=False):
         self.set_robot_pose(position, orientation)
-        self.data.body(base_link).cvel = [0, 0, 0, 0, 0, 0]
+        self.data.body(self.base_link_name).cvel = [0, 0, 0, 0, 0, 0]
         if reset_actuators:
             self.reset_actuators_to_init_pos()
     def reset_robot_pose_rpy(self, position, rpy, reset_actuators=False):
@@ -192,13 +187,13 @@ class Robot:
         '''
         pass
     def reset_base_velocity(self, lin_vel, ang_vel):
-        self.data.body(base_link).cvel = ang_vel + lin_vel 
+        self.data.body(self.base_link_name).cvel = ang_vel + lin_vel 
         pass
     def get_frame_world_position(self, link_id):
         return self.data.xpos[link_id], self.data.xquat[link_id]
     def get_robot_pose(self):
-        position = self.data.body(base_link).xpos
-        orientation = self.data.body(base_link).xquat
+        position = self.data.body(self.base_link_name).xpos
+        orientation = self.data.body(self.base_link_name).xquat
         position = (position[0], position[0], position[0])
         orientation = (orientation[0], orientation[1], orientation[2], orientation[3])
         return position, orientation
@@ -219,6 +214,7 @@ class Robot:
         Fucking angle systems
         '''
         result = np.zeros(6, dtype=np.float64)
+        base_link_id = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_BODY, self.base_link_name)
         mujoco.mj_objectVelocity(self.model, self.data, mujoco.mjtObj.mjOBJ_BODY,
                                                             base_link_id, result, 0)
         angular_velocity = (result[0], result[1], result[2])
@@ -336,14 +332,14 @@ class Robot:
                                         body_id, self.data.qfrc_actuator)
     def apply_external_force_to_base(self, force):
         torque = np.array([0,0,0], dtype=np.float64)
-        position = self.data.body(base_link).xpos
-        body_id = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_BODY, base_link)
+        position = self.data.body(self.base_link_name).xpos
+        body_id = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_BODY, self.base_link_name)
         mujoco.mj_applyFT(self.model, self.data, force, torque, position,
                                         body_id, self.data.qfrc_applied)
     def apply_external_torque_to_base(self, torque):
         force = np.array([0,0,0], dtype=np.float64)
-        position = self.data.body(base_link).xpos
-        body_id = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_BODY, base_link)
+        position = self.data.body(self.base_link_name).xpos
+        body_id = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_BODY, self.base_link_name)
         mujoco.mj_applyFT(self.model, self.data, force, torque, position,
                                         body_id, self.data.qfrc_applied)
 
