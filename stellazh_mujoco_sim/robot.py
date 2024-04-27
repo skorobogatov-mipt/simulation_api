@@ -8,6 +8,7 @@ import mujoco
 import numpy as np
 import math
 import copy
+from transforms3d.euler import mat2euler, euler2mat
 
 class Robot:
     def __init__(self, model, data, renderer, base_link_name, floating_base_joint_name, joint_ids, actuator_ids, camera_ids, sensor_ids,
@@ -344,12 +345,19 @@ class Robot:
                                         body_id, self.data.qfrc_applied)
 
     def rpy2quat(self, rpy):
-        quat = [0, 0, 0, 0] # VSM
+        roll, pitch, yaw = rpy
+        mat = euler2mat(roll, pitch, yaw, axes='syxz')
+        quat = np.zeros(4)
+        mat = mat.reshape(9)
+        mujoco.mju_mat2Quat(quat, mat)
         return quat
     def quat2rpy(self, quat): # VSM
-        rpy = [0, 0, 0]
-        return rpy
-
+        # rpy = [0, 0, 0]
+        mat = np.zeros(9)
+        mujoco.mju_quat2Mat(mat, quat)
+        mat = mat.reshape(3, 3)
+        pitch, roll, yaw = mat2euler(mat, axes='syxz')
+        return (roll, pitch, yaw)
 
     # VSM
     # def convert_radiant_to_scaled(self, joint_name, radiant ):
