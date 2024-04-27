@@ -94,7 +94,8 @@ class Simulation:
     def load_models(self):
         self.load_config()
         self.arena = mjcf.from_path(self.scene_objects["Scene"]["path_to_xml"])
-        self.add_robot_models()
+        object_site_index = self.add_robot_models()
+        self.add_object_models(object_site_index)
         
         self.physics = mjcf.Physics.from_mjcf_model(self.arena)
         self.model = self.physics.model._model
@@ -125,6 +126,21 @@ class Simulation:
                     frame.add('inertial', fullinertia="0.00018851 4.543e-05 0.0001986 1e-08 1.32e-06 8e-08", \
                             mass="0.015761065350197656", pos = "0 0 0.")
                     
+                frame.add('freejoint', name='floating_base_joint')
+                site_index += 1
+        return site_index
+    def add_object_models(self, start_index):
+        site_index = start_index
+        for i, object_name in enumerate(self.scene_objects["Objects"].keys()):
+            object_path = self.scene_objects["Objects"][object_name]["path_to_xml"]
+            for object_index in range(self.scene_objects["Objects"][object_name]["num_of_objects"]):
+                object = mjcf.from_path(object_path)
+                site_name = "attachment_site_" + str(site_index)
+                spawn_pose = self.scene_objects["Objects"][object_name]["spawn_pose"]
+                spawn_pose[1] += object_index
+                spawn_site = self.arena.worldbody.add('site', name=site_name, pos=spawn_pose, \
+                                                    quat="1. 0. 0. 1.")
+                frame = spawn_site.attach(object)
                 frame.add('freejoint', name='floating_base_joint')
                 site_index += 1
     def get_robot_elements(self):
@@ -278,10 +294,16 @@ if __name__ == '__main__':
     t = 0.
     pos = np.sin(t)
     print(simulation.robots.keys())
+    robot_name = 'roki'
+    iter = 0
     while True:
-        simulation.robots["roki"].set_robot_pose([0., 0., 0.3], [0., 0., 0., 1.])
+        # simulation.robots["roki"].set_robot_pose([0., 0., 0.3], [0., 0., 1., 1.])
+        if iter % 100 == 0:
+            print(f"pose: {simulation.robots[robot_name].get_robot_pose()[1]}")
+            print(f"pose_rpy: {simulation.robots[robot_name].get_robot_pose_rpy()[1]}")
+
         
         simulation.robots["roki"].actuators["roki/left_shoulder_pitch"].set_value(np.sin(t))
-        t += 0.1
-
+        t += 0.1 
+        iter += 1
         simulation.step()
