@@ -1,3 +1,5 @@
+import sys
+sys.path.append("/home/ss21mipt/stellazh/ros_ws/src/stellazh_mujoco_sim/stellazh_mujoco_sim/")
 from robot import Robot
 import mujoco
 import mujoco.viewer
@@ -78,6 +80,13 @@ class Simulation:
             self.viewer = mujoco.viewer.launch_passive(self.model, self.data)
 
     def handle_gui(self):
+        pass
+
+    def set_dynamics(self, contact_damping=-1.0, contact_stiffness=-1.0, lateral_friction=1,
+                        spinning_friction=1, rolling_friction=1, restitution=0 ):
+        pass
+
+    def set_filter_params(self, cutoff, order ):
         pass
 
     def randomize_floor(self, restitution_bounds, lateral_friction_bounds, spinning_friction_bounds,

@@ -4,11 +4,11 @@ import threading
 import rclpy
 from rclpy.node import Node
 from stellazh_mujoco_sim.ros_interface import ROSInterface
-from stellazh_mujoco_sim.simulation import Simulation
+from stellazh_mujoco_sim.simulate import Simulation
 
 def main():
     rclpy.init(args=None)
-    simulation = Simulation(True)
+    simulation = Simulation("/home/ss21mipt/stellazh/ros_ws/src/stellazh_mujoco_sim/stellazh_mujoco_sim/setup.json")
     node = Node('mujoco_sim')
     interface = ROSInterface(node, simulation)
     thread = threading.Thread(target=rclpy.spin, args=(node,), daemon=True)

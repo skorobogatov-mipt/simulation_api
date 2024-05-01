@@ -26,7 +26,7 @@ class Actuator:
         forces = self.data.xfrc_applied[self.actuator_id]   # TODO : this str is incorrect
         applied_torque = self.data.joint(actuator_name).qfrc_applied   # TODO : this str is incorrect
         self.state = [position, velocity, forces, applied_torque]
-        return position, velocity, applied_torque
+        # return position, velocity, forces, applied_torque
     
     def set_value(self, value, relative=False): 
         # set_position() For all types of actuators (position, force, ...)

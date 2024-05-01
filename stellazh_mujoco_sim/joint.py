@@ -19,7 +19,7 @@ class PassiveJoint:
         forces = self.data.xfrc_applied[self.actuator_id] # TODO : this str is incorrect
         applied_torque = self.data.joint(passive_joint_name).qfrc_applied   # TODO : this str is incorrect
         self.state = [position, velocity, forces, applied_torque]
-        return position, velocity, applied_torque
+        # return position, velocity, forces, applied_torque
 
     def reset_position(self, position): 
         # reset_position() For all types of actuators (position, force, ...)

@@ -24,13 +24,21 @@ class ROSInterface():
         self.image_publish_rate = 5.0
         self.last_linear_vel = (0, 0, 0)
 
+        # we just use the first robot
+        self.robot_index = "stellazh/"
+
         # messages
         self.real_time_msg = Float32()
         self.joint_state_msg = JointState()
         self.joint_state_msg.header.frame_id = "base_link"
-        self.joint_state_msg.name = self.simulation.get_joint_names()
-        self.imu_msg = Imu()
-        self.imu_msg.header.frame_id = "imu_frame"
+        self.joint_state_msg.name = self.simulation.robots[self.robot_index].get_actuator_names() + \
+                                    self.simulation.robots[self.robot_index].get_passive_joint_names()
+        
+        self.imu_names = self.simulation.robots[self.robot_index].get_imu_names()
+        self.imu_msgs = {}
+        for name in self.imu_names: 
+            self.imu_msgs[name] = Imu()
+            self.imu_msgs[name].header.frame_id = "imu_frame"
         self.camera_left_msg = Image()
         self.camera_right_msg = Image()
         self.clock_msg = Clock()
@@ -41,8 +49,6 @@ class ROSInterface():
         self.odom_msg = Odometry()
         self.odom_msg.header.frame_id = "odom"
         self.odom_msg.child_frame_id = "base_link"
-        # we just use the first robot
-        self.robot_index = self.simulation.robot_indexes[0]
 
         # necessary to use this as part of a different node
         if declare_parameters:
@@ -80,7 +86,12 @@ class ROSInterface():
                                                                                  1)
         self.joint_publisher = self.node.create_publisher(JointState, self.namespace + "joint_states_parallel", 1)
         #self.imu_publisher = self.node.create_publisher(Imu, self.namespace + "imu/data_raw", 1)
-        self.imu_publisher = self.node.create_publisher(Imu, self.namespace + "imu/data", 1)
+
+        # self.imu_publisher = self.node.create_publisher(Imu, self.namespace + "imu/data", 1)
+        self.imu_publishers = {}
+        for name in self.imu_names:
+            self.imu_publishers[name] = self.node.create_publisher(Imu, self.namespace + "imu/data", 1)
+
         self.camera_left_publisher = self.node.create_publisher(Image, self.namespace + "camera_left/raw", 1)
         self.camera_right_publisher = self.node.create_publisher(Image, self.namespace + "camera_right/raw", 1)
         self.clock_publisher = self.node.create_publisher(Clock, self.namespace + "clock", 1)
@@ -106,7 +117,7 @@ class ROSInterface():
         self.publish_joints()
         self.publish_imu()
         self.publish_cameras()
-        self.publish_foot_pressure()
+        # self.publish_foot_pressure()
         self.publish_true_odom()
         self.clock_msg.clock = Time(seconds=int(self.simulation.time),
                                     nanoseconds=self.simulation.time % 1 * 1e9).to_msg()
@@ -133,11 +144,21 @@ class ROSInterface():
         velocities = []
         efforts = []
         for name in self.joint_state_msg.name:
-            joint = self.simulation.joints[self.robot_index][name]
+            # joint = self.simulation.joints[self.robot_index][name]
+            if name in self.simulation.robots[self.robot_index].get_actuator_names():
+                actuator = self.simulation.robots[self.robot_index].actuators[name]
+                actuator.update()
+                position, velocity, forces, applied_torque = actuator.get_state()
+            else:
+                passive_joint = self.simulation.robots[self.robot_index].passive_joints[name]
+                passive_joint.update()
+                position, velocity, forces, applied_torque = passive_joint.get_state()
             # this is necessary to update the joint state
             # it is not done automatically in the simulation step, since we might not need this info
-            self.simulation.update(joint)            
-            position, velocity, forces, applied_torque = self.simulation.get_state(joint)
+
+            # self.simulation.update(joint)
+            # position, velocity, forces, applied_torque = self.simulation.get_state(joint)
+
             positions.append(float(position))
             velocities.append(float(velocity))
             efforts.append(float(applied_torque))
@@ -151,35 +172,47 @@ class ROSInterface():
     def publish_joints(self):
         self.joint_publisher.publish(self.get_joint_state_msg())
 
-    def get_imu_msg(self):
+    def get_imu_msg(self, name):
 
         #position, orientation = self.simulation.get_robot_pose()
-        position, orientation = self.simulation.get_frame_world_position(self.simulation.imu_id)
+        # position, orientation = self.simulation.get_frame_world_position(self.simulation.imu_id)
         
-        self.imu_msg.orientation.x = orientation[0]
-        self.imu_msg.orientation.y = orientation[1]
-        self.imu_msg.orientation.z = orientation[2]
-        self.imu_msg.orientation.w = orientation[3]
-        linear_vel, angular_vel = self.simulation.get_robot_velocity()
-        self.imu_msg.angular_velocity.x = angular_vel[0]
-        self.imu_msg.angular_velocity.y = angular_vel[1]
-        self.imu_msg.angular_velocity.z = angular_vel[2]
-        # simple acceleration computation by using diff of velocities
-        linear_acc = tuple(map(lambda i, j: i - j, self.last_linear_vel, linear_vel))
-        self.last_linear_vel = linear_vel
-        # adding gravity to the acceleration
-        r, p, y = euler_from_quaternion(orientation)
-        gravity = [r * 9.81, p * 9.81, y * 9.81]
-        linear_acc = tuple([linear_acc[0] + gravity[0], linear_acc[1] + gravity[1], linear_acc[2] + gravity[2]])
-        self.imu_msg.linear_acceleration.x = linear_acc[0]
-        self.imu_msg.linear_acceleration.y = linear_acc[1]
-        self.imu_msg.linear_acceleration.z = linear_acc[2]
-        self.imu_msg.header.stamp = Time(seconds=int(self.simulation.time),
-                                         nanoseconds=int(self.simulation.time % 1 * 1e9)).to_msg()
-        return self.imu_msg
+        # self.imu_msg.orientation.x = orientation[0]
+        # self.imu_msg.orientation.y = orientation[1]
+        # self.imu_msg.orientation.z = orientation[2]
+        # self.imu_msg.orientation.w = orientation[3]
+        # linear_vel, angular_vel = self.simulation.get_robot_velocity()
+        # self.imu_msg.angular_velocity.x = angular_vel[0]
+        # self.imu_msg.angular_velocity.y = angular_vel[1]
+        # self.imu_msg.angular_velocity.z = angular_vel[2]
+        # # simple acceleration computation by using diff of velocities
+        # linear_acc = tuple(map(lambda i, j: i - j, self.last_linear_vel, linear_vel))
+        # self.last_linear_vel = linear_vel
+        # # adding gravity to the acceleration
+        # r, p, y = euler_from_quaternion(orientation)
+        # gravity = [r * 9.81, p * 9.81, y * 9.81]
+        # linear_acc = tuple([linear_acc[0] + gravity[0], linear_acc[1] + gravity[1], linear_acc[2] + gravity[2]])
+        # self.imu_msg.linear_acceleration.x = linear_acc[0]
+        # self.imu_msg.linear_acceleration.y = linear_acc[1]
+        # self.imu_msg.linear_acceleration.z = linear_acc[2]
+        orientation, angular_vel, linear_accel = self.simulation.robots[self.robot_index].imus[name].get_imu()
+        self.imu_msgs[name].orientation.x = orientation[0]
+        self.imu_msgs[name].orientation.y = orientation[1]
+        self.imu_msgs[name].orientation.z = orientation[2]
+        self.imu_msgs[name].orientation.w = orientation[3]
+        self.imu_msgs[name].angular_velocity.x = angular_vel[0]
+        self.imu_msgs[name].angular_velocity.y = angular_vel[1]
+        self.imu_msgs[name].angular_velocity.z = angular_vel[2]
+        self.imu_msgs[name].linear_acceleration.x = linear_accel[0]
+        self.imu_msgs[name].linear_acceleration.y = linear_accel[1]
+        self.imu_msgs[name].linear_acceleration.z = linear_accel[2]
+        self.imu_msgs[name].header.stamp = Time(seconds=int(self.simulation.time),
+                                        nanoseconds=int(self.simulation.time % 1 * 1e9)).to_msg()
+        return self.imu_msgs[name]
     
     def get_image_msgs(self):
-        imgs = self.simulation.get_images_from_cameras()
+        # imgs = self.simulation.get_images_from_cameras()
+        imgs = self.simulation.robots[self.robot_index].get_images_from_cameras()
         if imgs["camera_left"] is not None and imgs["camera_right"] is not None:
             img_raw_left, img_raw_right = imgs["camera_left"], imgs["camera_right"]
             self.camera_left_msg = self.cv_bridge.cv2_to_imgmsg(img_raw_left, encoding='rgb8')
@@ -207,7 +240,8 @@ class ROSInterface():
 
     def publish_imu(self):
         #self.node.get_logger().info(f"Publishing IMU msg with time.seconds={int(self.simulation.time)}, nanoseconds = {int(self.simulation.time % 1 * 1e9)}")
-        self.imu_publisher.publish(self.get_imu_msg())
+        for name in self.imu_names:
+            self.imu_publishers[name].publish(self.get_imu_msg(name))
 
     def get_pressure_filtered_left(self):
         if len(self.simulation.pressure_sensors) == 0:
@@ -242,6 +276,8 @@ class ROSInterface():
         if len(self.simulation.pressure_sensors) == 0:
             self.node.get_logger().warn_once("No pressure sensors found in simulation model")
             return
+
+
 
         f_llb = self.simulation.pressure_sensors[self.robot_index]["LLB"].get_force()
         f_llf = self.simulation.pressure_sensors[self.robot_index]["LLF"].get_force()
@@ -313,7 +349,7 @@ class ROSInterface():
         self.cop_r_pub_.publish(cop_r)
 
     def publish_true_odom(self):
-        position, orientation = self.simulation.get_robot_pose()
+        position, orientation = self.simulation.robots[self.robot_index].get_robot_pose()
         self.odom_msg.pose.pose.position.x = position[0]
         self.odom_msg.pose.pose.position.y = position[1]
         self.odom_msg.pose.pose.position.z = position[2]
