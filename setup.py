@@ -2,7 +2,7 @@ from setuptools import find_packages, setup
 import os
 from glob import glob
 
-package_name = 'stellazh_mujoco_sim'
+package_name = 'simulation_api'
 
 setup(
     name=package_name,
