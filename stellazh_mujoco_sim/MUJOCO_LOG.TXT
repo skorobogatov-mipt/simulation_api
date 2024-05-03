@@ -1,3 +1,0 @@
-Wed Feb 28 16:41:23 2024
-WARNING: mju_openResource: unknown file '/home/user/stellazh_workspace/src/stellazh-description/mjcf/scene.xml'
-
