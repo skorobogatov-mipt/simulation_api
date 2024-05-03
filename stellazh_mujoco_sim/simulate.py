@@ -1,5 +1,8 @@
 import sys
-sys.path.append("/home/ss21mipt/stellazh/ros_ws/src/stellazh_mujoco_sim/stellazh_mujoco_sim/")
+import os
+current_file_dir = os.path.dirname(os.path.abspath(__file__))
+print(f"#################################{current_file_dir}")
+sys.path.append(current_file_dir)
 from robot import Robot
 import mujoco
 import mujoco.viewer
@@ -15,6 +18,7 @@ import json
 class Simulation:
     def __init__(self, config_file, gui=True, gravity=True):
         self.config_file = config_file
+        print(self.config_file, config_file)
         self.scene_objects = None
         self.arena = None
         self.physics = None
@@ -97,6 +101,7 @@ class Simulation:
     def set_gravity(self, active):
         pass
     def load_config(self):
+        print(f"!!!!!!!!!!!!!!!!!!!!!{self.config_file}")
         with open(self.config_file, 'r') as f:
             self.scene_objects = json.load(f)
         self.num_robot = len(self.scene_objects["Robots"].keys())

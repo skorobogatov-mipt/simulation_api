@@ -19,10 +19,10 @@ class Robot:
         self.base_link_name = base_link_name
         self.floating_base_joint_name = floating_base_joint_name
         # passive_joint_ids will be updated later
-        self.passive_joint_ids = joint_ids
+        self.passive_joint_ids = joint_ids[1:]  # TODO: floating base joint is the smallest id. it should not be in joint ids
 
         # parsing and initialize actuators
-        self.actuator_ids = actuator_ids
+        self.actuator_ids = actuator_ids        # without floating_base_joint
         self.actuator_name2id = {mujoco.mj_id2name(self.model, mujoco.mjtObj.mjOBJ_ACTUATOR, \
                                 actuator_id): actuator_id for actuator_id in self.actuator_ids}
         self.actuators = {}
@@ -42,10 +42,11 @@ class Robot:
         self.passive_joint_name2id = {mujoco.mj_id2name(self.model, mujoco.mjtObj.mjOBJ_JOINT, \
                                       passive_joint_id): passive_joint_id for passive_joint_id \
                                                                     in self.passive_joint_ids}
+        
         self.passive_joints = {}
         for passive_joint_id, joint_name in zip(self.passive_joint_ids, self.get_passive_joint_names()):
             self.passive_joints[joint_name] = PassiveJoint(self.model, self.data, passive_joint_id)
-        
+
         # parsing and initialize cameras
         self.camera_ids = camera_ids
         self.camera_name2id = {mujoco.mj_id2name(self.model, mujoco.mjtObj.mjOBJ_CAMERA, \

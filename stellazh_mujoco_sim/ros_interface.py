@@ -25,7 +25,8 @@ class ROSInterface():
         self.last_linear_vel = (0, 0, 0)
 
         # we just use the first robot
-        self.robot_index = "stellazh/"
+        # self.robot_index = "stellazh"
+        self.robot_index = "roki"
 
         # messages
         self.real_time_msg = Float32()
@@ -33,14 +34,19 @@ class ROSInterface():
         self.joint_state_msg.header.frame_id = "base_link"
         self.joint_state_msg.name = self.simulation.robots[self.robot_index].get_actuator_names() + \
                                     self.simulation.robots[self.robot_index].get_passive_joint_names()
+        print(f"Joints: {self.joint_state_msg.name}")
         
         self.imu_names = self.simulation.robots[self.robot_index].get_imu_names()
         self.imu_msgs = {}
-        for name in self.imu_names: 
-            self.imu_msgs[name] = Imu()
-            self.imu_msgs[name].header.frame_id = "imu_frame"
-        self.camera_left_msg = Image()
-        self.camera_right_msg = Image()
+        for imu_name in self.imu_names: 
+            self.imu_msgs[imu_name] = Imu()
+            self.imu_msgs[imu_name].header.frame_id = "imu_frame"
+        self.camera_names = self.simulation.robots[self.robot_index].get_camera_names()
+        print(f"CAMERA NAMES::::::{self.camera_names}")
+        self.camera_msgs = {}
+        for camera_name in self.camera_names:
+            self.camera_msgs[camera_name] = Image()
+            # self.camera_right_msg = Image()
         self.clock_msg = Clock()
         self.foot_msg_left = FootPressure()
         self.foot_msg_left.header.frame_id = 'l_sole'
@@ -89,11 +95,15 @@ class ROSInterface():
 
         # self.imu_publisher = self.node.create_publisher(Imu, self.namespace + "imu/data", 1)
         self.imu_publishers = {}
-        for name in self.imu_names:
-            self.imu_publishers[name] = self.node.create_publisher(Imu, self.namespace + "imu/data", 1)
+        for imu_name in self.imu_names:
+            self.imu_publishers[imu_name] = self.node.create_publisher(Imu, self.namespace + "imu/data", 1)
 
-        self.camera_left_publisher = self.node.create_publisher(Image, self.namespace + "camera_left/raw", 1)
-        self.camera_right_publisher = self.node.create_publisher(Image, self.namespace + "camera_right/raw", 1)
+        # self.camera_left_publisher = self.node.create_publisher(Image, self.namespace + "camera_left/raw", 1)
+        # self.camera_right_publisher = self.node.create_publisher(Image, self.namespace + "camera_right/raw", 1)
+        self.camera_publishers = {}
+        for camera_name in self.camera_names:
+            self.camera_publishers[camera_name] = self.node.create_publisher(Image, self.namespace + camera_name + "/raw", 1)
+
         self.clock_publisher = self.node.create_publisher(Clock, self.namespace + "clock", 1)
         self.real_time_factor_publisher = self.node.create_publisher(Float32, self.namespace + "real_time_factor", 1)
         self.true_odom_publisher = self.node.create_publisher(Odometry, self.namespace + "true_odom", 1)
@@ -212,30 +222,48 @@ class ROSInterface():
     
     def get_image_msgs(self):
         # imgs = self.simulation.get_images_from_cameras()
+        # if imgs["camera_left"] is not None and imgs["camera_right"] is not None:
+        #     img_raw_left, img_raw_right = imgs["camera_left"], imgs["camera_right"]
+        #     self.camera_left_msg = self.cv_bridge.cv2_to_imgmsg(img_raw_left, encoding='rgb8')
+        #     self.camera_left_msg.header.frame_id = "camera_left"
+        #     self.camera_left_msg.header.stamp = Time(seconds=int(self.simulation.time),
+        #                                     nanoseconds=int(self.simulation.time % 1 * 1e9)).to_msg()
+        #     self.camera_right_msg = self.cv_bridge.cv2_to_imgmsg(img_raw_right, encoding='rgb8')
+        #     self.camera_right_msg.header.frame_id = "camera_right"
+        #     self.camera_right_msg.header.stamp = Time(seconds=int(self.simulation.time),
+        #                                     nanoseconds=int(self.simulation.time % 1 * 1e9)).to_msg()
+        #     return [self.camera_left_msg, self.camera_right_msg]
+        # else:
+        #     return [Image()] 
         imgs = self.simulation.robots[self.robot_index].get_images_from_cameras()
-        if imgs["camera_left"] is not None and imgs["camera_right"] is not None:
-            img_raw_left, img_raw_right = imgs["camera_left"], imgs["camera_right"]
-            self.camera_left_msg = self.cv_bridge.cv2_to_imgmsg(img_raw_left, encoding='rgb8')
-            self.camera_left_msg.header.frame_id = "camera_left"
-            self.camera_left_msg.header.stamp = Time(seconds=int(self.simulation.time),
-                                            nanoseconds=int(self.simulation.time % 1 * 1e9)).to_msg()
-            self.camera_right_msg = self.cv_bridge.cv2_to_imgmsg(img_raw_right, encoding='rgb8')
-            self.camera_right_msg.header.frame_id = "camera_right"
-            self.camera_right_msg.header.stamp = Time(seconds=int(self.simulation.time),
-                                            nanoseconds=int(self.simulation.time % 1 * 1e9)).to_msg()
-            return [self.camera_left_msg, self.camera_right_msg]
-        else:
-            return [Image()] 
+        for camera_name in self.camera_names:
+            if imgs[camera_name] is not None:
+                img_raw = imgs[camera_name]
+                self.camera_msgs[camera_name] = self.cv_bridge.cv2_to_imgmsg(img_raw, encoding='rgb8')
+                self.camera_msgs[camera_name].header.frame_id = camera_name
+                self.camera_msgs[camera_name].header.stamp = Time(seconds=int(self.simulation.time),
+                                                nanoseconds=int(self.simulation.time % 1 * 1e9)).to_msg()
+        if len(self.camera_msgs) == 0:
+            return [Image()]
+        return self.camera_msgs
+       
+
 
     def publish_cameras(self):
+        # if self.simulation.time - self.last_image_publish_time > 1 / self.image_publish_rate:
+        #     msgs = self.get_image_msgs()
+        #     if len(msgs) > 1:
+        #         image_msg_left, image_msg_right = msgs[0], msgs[1]
+        #         self.camera_left_publisher.publish(image_msg_left)
+        #         self.camera_right_publisher.publish(image_msg_right)
+        #     else:
+        #         self.camera_left_publisher.publish(msgs[0])
+        #     self.last_image_publish_time = self.simulation.time
+
         if self.simulation.time - self.last_image_publish_time > 1 / self.image_publish_rate:
             msgs = self.get_image_msgs()
-            if len(msgs) > 1:
-                image_msg_left, image_msg_right = msgs[0], msgs[1]
-                self.camera_left_publisher.publish(image_msg_left)
-                self.camera_right_publisher.publish(image_msg_right)
-            else:
-                self.camera_left_publisher.publish(msgs[0])
+            for camera_name in self.camera_names:
+                self.camera_publishers[camera_name].publish(msgs[camera_name])
             self.last_image_publish_time = self.simulation.time
 
     def publish_imu(self):
@@ -366,11 +394,10 @@ class ROSInterface():
             # [Sol] The commanded joint positions from walk engine for Stellazh can be a mess of serial and parallel one's
             # So if current simulated model doesn't contain the servo mentioned - just skip it in try/catch
             try:
-                joint_index = self.simulation.joints[self.robot_index][name]
-                self.simulation.set_position(msg.positions[i], joint_index)                
+                self.simulation.robots[self.robot_index].actuators[name].set_value(msg.positions[i])                
             except KeyError:
                 pass
-            i += 1
+            # i += 1
         
 
     def reset_cb(self, msg):
