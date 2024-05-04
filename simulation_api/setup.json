@@ -6,12 +6,12 @@
         "stellazh": {
             "path_to_xml": "/root/workspace/src/stellazh-description/mjcf/stellazh.xml",
             "spawn_pose": [1.0, 0.0, 0.8],
-            "num_of_robots": 1
+            "num_of_robots": 0
         },
         "roki": {
             "path_to_xml": "/root/workspace/src/stellazh-description/mjcf/roki.xml",
             "spawn_pose": [-0.5, 0.0, 0.3],
-            "num_of_robots": 0
+            "num_of_robots": 1
         }
     },
     "Objects": {

@@ -9,7 +9,7 @@ from rclpy.node import Node
 
 def main():
     rclpy.init(args=None)
-    simulation = Simulation("/root/workspace/src/simulation_api/simulation_api/setup.json")
+    simulation = Simulation("/root/workspace/src/simulation_api/simulation_api/setup.json", gui=False)
     node = Node('mujoco_sim')
     interface = ROSInterface(node, simulation)
     thread = threading.Thread(target=rclpy.spin, args=(node,), daemon=True)
