@@ -16,7 +16,8 @@ class PassiveJoint:
         position = self.data.joint(passive_joint_name).qpos 
         velocity = self.data.joint(passive_joint_name).qvel
         '''VSM Check it'''
-        forces = self.data.xfrc_applied[self.actuator_id] # TODO : this str is incorrect
+        # forces = self.data.xfrc_applied[self.actuator_id] # TODO : this str is incorrect
+        forces = None   # DIRTY HACK
         applied_torque = self.data.joint(passive_joint_name).qfrc_applied   # TODO : this str is incorrect
         self.state = [position, velocity, forces, applied_torque]
         # return position, velocity, forces, applied_torque
