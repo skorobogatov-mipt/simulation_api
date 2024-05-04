@@ -18,7 +18,7 @@
         "ball": {
             "path_to_xml": "/root/workspace/src/stellazh-description/mjcf/ball.xml",
             "spawn_pose": [0.0, 0.0, 0.8],
-            "num_of_objects": 5
+            "num_of_objects": 0
         }
     }
 }
