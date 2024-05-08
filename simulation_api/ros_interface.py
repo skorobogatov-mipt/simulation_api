@@ -11,6 +11,7 @@ from sensor_msgs.msg import JointState, Imu, Image
 from cv_bridge import CvBridge
 from std_msgs.msg import Float32, Bool
 from tf_transformations import euler_from_quaternion
+from functools import partial
 
 
 class ROSInterface():
@@ -20,41 +21,88 @@ class ROSInterface():
         self.simulation = simulation
         self.namespace = namespace
         self.last_time = time.time()
-        self.last_image_publish_time = 0
-        self.image_publish_rate = 5.0
+        # self.last_image_publish_time = 0
+        self.last_image_publish_time = {}
+        for robot_name in self.simulation.robot_names:
+            self.last_image_publish_time[robot_name] = 0
+        # self.image_publish_rate = 5.0
+        self.image_publish_rate = {}
+        for robot_name in self.simulation.robot_names:
+            self.image_publish_rate[robot_name] = 5.0
         self.last_linear_vel = (0, 0, 0)
 
         # we just use the first robot
         # self.robot_index = "stellazh"
+        '''
+        for robot_name in self.simulation.robot_names:
+        '''
+
         self.robot_index = "roki"
 
         # messages
+        # self.real_time_msg = Float32()
+        # self.joint_state_msg = JointState()
+        # self.joint_state_msg.header.frame_id = "base_link"
+        # self.joint_state_msg.name = self.simulation.robots[self.robot_index].get_actuator_names() + \
+        #                             self.simulation.robots[self.robot_index].get_passive_joint_names()
+        # print(f"Joints: {self.joint_state_msg.name}")
+
         self.real_time_msg = Float32()
-        self.joint_state_msg = JointState()
-        self.joint_state_msg.header.frame_id = "base_link"
-        self.joint_state_msg.name = self.simulation.robots[self.robot_index].get_actuator_names() + \
-                                    self.simulation.robots[self.robot_index].get_passive_joint_names()
-        print(f"Joints: {self.joint_state_msg.name}")
         
-        self.imu_names = self.simulation.robots[self.robot_index].get_imu_names()
+        self.joint_state_msgs = {}
+        for robot_name in self.simulation.robot_names:
+            self.joint_state_msgs[robot_name] = JointState()
+            self.joint_state_msgs[robot_name].header.frame_id = robot_name + "/base_link"
+            self.joint_state_msgs[robot_name].name = self.simulation.robots[robot_name].get_actuator_names() + \
+                                    self.simulation.robots[robot_name].get_passive_joint_names()
+            print(f"Joints of {robot_name}: {self.joint_state_msgs[robot_name].name}")
+
+        # self.imu_names = self.simulation.robots[self.robot_index].get_imu_names()
+        # self.imu_msgs = {}
+        # for imu_name in self.imu_names: 
+        #     self.imu_msgs[imu_name] = Imu()
+        #     self.imu_msgs[imu_name].header.frame_id = "imu_frame"
+
+        self.imu_names = {}
         self.imu_msgs = {}
-        for imu_name in self.imu_names: 
-            self.imu_msgs[imu_name] = Imu()
-            self.imu_msgs[imu_name].header.frame_id = "imu_frame"
-        self.camera_names = self.simulation.robots[self.robot_index].get_camera_names()
-        print(f"CAMERA NAMES::::::{self.camera_names}")
+        for robot_name in self.simulation.robot_names:
+            self.imu_msgs[robot_name] = {}
+            self.imu_names[robot_name] = self.simulation.robots[robot_name].get_imu_names()
+            for imu_name in self.imu_names[robot_name]: 
+                self.imu_msgs[robot_name][imu_name] = Imu()
+                self.imu_msgs[robot_name][imu_name].header.frame_id = robot_name + "/imu_frame"
+        
+        # self.camera_names = self.simulation.robots[self.robot_index].get_camera_names()
+        # print(f"CAMERA NAMES::::::{self.camera_names}")
+        # self.camera_msgs = {}
+        # for camera_name in self.camera_names:
+        #     self.camera_msgs[camera_name] = Image()
+
+        self.camera_names = {}
         self.camera_msgs = {}
-        for camera_name in self.camera_names:
-            self.camera_msgs[camera_name] = Image()
-            # self.camera_right_msg = Image()
+        for robot_name in self.simulation.robot_names:
+            self.camera_names[robot_name] = self.simulation.robots[robot_name].get_camera_names()
+            print(f"CAMERA NAMES of {robot_name}::::::{self.camera_names[robot_name]}")
+            self.camera_msgs[robot_name] = {}
+            for camera_name in self.camera_names[robot_name]:
+                self.camera_msgs[robot_name][camera_name] = Image()
+
+
         self.clock_msg = Clock()
         self.foot_msg_left = FootPressure()
         self.foot_msg_left.header.frame_id = 'l_sole'
         self.foot_msg_right = FootPressure()
         self.foot_msg_right.header.frame_id = 'r_sole'
-        self.odom_msg = Odometry()
-        self.odom_msg.header.frame_id = "odom"
-        self.odom_msg.child_frame_id = "base_link"
+
+        # self.odom_msg = Odometry()
+        # self.odom_msg.header.frame_id = "odom"
+        # self.odom_msg.child_frame_id = "base_link"
+
+        self.odom_msgs = {}
+        for robot_name in self.simulation.robot_names:
+            self.odom_msgs[robot_name] = Odometry()
+            self.odom_msgs[robot_name].header.frame_id = "odom"
+            self.odom_msgs[robot_name].child_frame_id = "base_link"
 
         # necessary to use this as part of a different node
         if declare_parameters:
@@ -90,31 +138,58 @@ class ROSInterface():
         self.right_foot_pressure_publisher_filtered = self.node.create_publisher(FootPressure,
                                                                                  self.namespace + "foot_pressure_right/filtered",
                                                                                  1)
-        self.joint_publisher = self.node.create_publisher(JointState, self.namespace + "joint_states_parallel", 1)
+        # self.joint_publisher = self.node.create_publisher(JointState, self.namespace + "joint_states_parallel", 1)
+        self.joint_publishers = {}
+        for robot_name in self.simulation.robot_names:
+            self.joint_publishers[robot_name] = self.node.create_publisher(JointState, self.namespace + robot_name + "/joint_states_parallel", 1)
+        
         #self.imu_publisher = self.node.create_publisher(Imu, self.namespace + "imu/data_raw", 1)
 
         # self.imu_publisher = self.node.create_publisher(Imu, self.namespace + "imu/data", 1)
+
+        # self.imu_publishers = {}
+        # for imu_name in self.imu_names:
+        #     self.imu_publishers[imu_name] = self.node.create_publisher(Imu, self.namespace + "imu/data", 1)
+
         self.imu_publishers = {}
-        for imu_name in self.imu_names:
-            self.imu_publishers[imu_name] = self.node.create_publisher(Imu, self.namespace + "imu/data", 1)
+        for robot_name in self.simulation.robot_names:
+            self.imu_publishers[robot_name] = {}
+            for imu_name in self.imu_names[robot_name]:
+                self.imu_publishers[robot_name][imu_name] = self.node.create_publisher(Imu, self.namespace + robot_name + "/" + imu_name + "/data", 1)
 
         # self.camera_left_publisher = self.node.create_publisher(Image, self.namespace + "camera_left/raw", 1)
         # self.camera_right_publisher = self.node.create_publisher(Image, self.namespace + "camera_right/raw", 1)
         self.camera_publishers = {}
-        for camera_name in self.camera_names:
-            self.camera_publishers[camera_name] = self.node.create_publisher(Image, self.namespace + camera_name + "/raw", 1)
+        for robot_name in self.simulation.robot_names:
+            self.camera_publishers[robot_name] = {}
+            for camera_name in self.camera_names[robot_name]:
+                print(f"camera_publishers[{robot_name}][{camera_name}]")
+                self.camera_publishers[robot_name][camera_name] = self.node.create_publisher(Image, self.namespace + camera_name + "/raw", 1)
 
         self.clock_publisher = self.node.create_publisher(Clock, self.namespace + "clock", 1)
         self.real_time_factor_publisher = self.node.create_publisher(Float32, self.namespace + "real_time_factor", 1)
-        self.true_odom_publisher = self.node.create_publisher(Odometry, self.namespace + "true_odom", 1)
+        
+        # self.true_odom_publisher = self.node.create_publisher(Odometry, self.namespace + "true_odom", 1)
+
+        self.true_odom_publishers = {}
+        for robot_name in self.simulation.robot_names:
+            self.true_odom_publishers[robot_name] = self.node.create_publisher(Odometry, self.namespace + robot_name + "/true_odom", 1)
+
+
         self.cop_l_pub_ = self.node.create_publisher(PointStamped, self.namespace + "cop_l", 1)
         self.cop_r_pub_ = self.node.create_publisher(PointStamped, self.namespace + "cop_r", 1)
 
         # subscriber
-        self.joint_goal_subscriber = self.node.create_subscription(JointCommand,
-                                                                   #self.namespace + "DynamixelController/command",
-                                                                   self.namespace + "DynamixelController_parallel/command",
-                                                                   self.joint_goal_cb, 1)
+        # self.joint_goal_subscriber = self.node.create_subscription(JointCommand,
+        #                                                            #self.namespace + "DynamixelController/command",
+        #                                                            self.namespace + "DynamixelController_parallel/command",
+        #                                                            self.joint_goal_cb, 1)
+        self.joint_goal_subscribers = {}
+        for robot_name in self.simulation.robot_names:
+            self.joint_goal_subscribers[robot_name] = self.node.create_subscription(JointCommand,
+                                                            self.namespace + robot_name + "/DynamixelController_parallel/command",
+                                                            partial(self.joint_goal_cb, robot_name=robot_name),
+                                                            1)
 
         self.reset_subscriber = self.node.create_subscription(Bool, self.namespace + "reset",
                                                               self.reset_cb, 1)
@@ -124,11 +199,13 @@ class ROSInterface():
 
     def step(self):
         self.simulation.step()
-        self.publish_joints()
-        self.publish_imu()
-        self.publish_cameras()
-        # self.publish_foot_pressure()
-        self.publish_true_odom()
+        for robot_name in self.simulation.robot_names:
+            self.publish_joints(robot_name)
+            self.publish_imu(robot_name)
+            self.publish_cameras(robot_name)
+            # self.publish_foot_pressure()
+            self.publish_true_odom(robot_name)
+        
         self.clock_msg.clock = Time(seconds=int(self.simulation.time),
                                     nanoseconds=self.simulation.time % 1 * 1e9).to_msg()
         self.clock_publisher.publish(self.clock_msg)
@@ -149,18 +226,18 @@ class ROSInterface():
         self.last_time = time_now
         self.real_time_factor_publisher.publish(self.real_time_msg)
 
-    def get_joint_state_msg(self):
+    def get_joint_state_msg(self, robot_name):
         positions = []
         velocities = []
         efforts = []
-        for name in self.joint_state_msg.name:
+        for name in self.joint_state_msgs[robot_name].name:
             # joint = self.simulation.joints[self.robot_index][name]
-            if name in self.simulation.robots[self.robot_index].get_actuator_names():
-                actuator = self.simulation.robots[self.robot_index].actuators[name]
+            if name in self.simulation.robots[robot_name].get_actuator_names():
+                actuator = self.simulation.robots[robot_name].actuators[name]
                 actuator.update()
                 position, velocity, forces, applied_torque = actuator.get_state()
             else:
-                passive_joint = self.simulation.robots[self.robot_index].passive_joints[name]
+                passive_joint = self.simulation.robots[robot_name].passive_joints[name]
                 passive_joint.update()
                 position, velocity, forces, applied_torque = passive_joint.get_state()
             # this is necessary to update the joint state
@@ -172,17 +249,17 @@ class ROSInterface():
             positions.append(float(position))
             velocities.append(float(velocity))
             efforts.append(float(applied_torque))
-        self.joint_state_msg.position = positions
-        self.joint_state_msg.velocity = velocities
-        self.joint_state_msg.effort = efforts
-        self.joint_state_msg.header.stamp = Time(seconds=int(self.simulation.time),
+        self.joint_state_msgs[robot_name].position = positions
+        self.joint_state_msgs[robot_name].velocity = velocities
+        self.joint_state_msgs[robot_name].effort = efforts
+        self.joint_state_msgs[robot_name].header.stamp = Time(seconds=int(self.simulation.time),
                                                  nanoseconds=self.simulation.time % 1 * 1e9).to_msg()
-        return self.joint_state_msg
+        return self.joint_state_msgs[robot_name]
 
-    def publish_joints(self):
-        self.joint_publisher.publish(self.get_joint_state_msg())
+    def publish_joints(self, robot_name):
+        self.joint_publishers[robot_name].publish(self.get_joint_state_msg(robot_name))
 
-    def get_imu_msg(self, name):
+    def get_imu_msg(self, robot_name, imu_name):
 
         #position, orientation = self.simulation.get_robot_pose()
         # position, orientation = self.simulation.get_frame_world_position(self.simulation.imu_id)
@@ -205,22 +282,22 @@ class ROSInterface():
         # self.imu_msg.linear_acceleration.x = linear_acc[0]
         # self.imu_msg.linear_acceleration.y = linear_acc[1]
         # self.imu_msg.linear_acceleration.z = linear_acc[2]
-        orientation, angular_vel, linear_accel = self.simulation.robots[self.robot_index].imus[name].get_imu()
-        self.imu_msgs[name].orientation.x = orientation[0]
-        self.imu_msgs[name].orientation.y = orientation[1]
-        self.imu_msgs[name].orientation.z = orientation[2]
-        self.imu_msgs[name].orientation.w = orientation[3]
-        self.imu_msgs[name].angular_velocity.x = angular_vel[0]
-        self.imu_msgs[name].angular_velocity.y = angular_vel[1]
-        self.imu_msgs[name].angular_velocity.z = angular_vel[2]
-        self.imu_msgs[name].linear_acceleration.x = linear_accel[0]
-        self.imu_msgs[name].linear_acceleration.y = linear_accel[1]
-        self.imu_msgs[name].linear_acceleration.z = linear_accel[2]
-        self.imu_msgs[name].header.stamp = Time(seconds=int(self.simulation.time),
+        orientation, angular_vel, linear_accel = self.simulation.robots[robot_name].imus[imu_name].get_imu()
+        self.imu_msgs[robot_name][imu_name].orientation.x = orientation[0]
+        self.imu_msgs[robot_name][imu_name].orientation.y = orientation[1]
+        self.imu_msgs[robot_name][imu_name].orientation.z = orientation[2]
+        self.imu_msgs[robot_name][imu_name].orientation.w = orientation[3]
+        self.imu_msgs[robot_name][imu_name].angular_velocity.x = angular_vel[0]
+        self.imu_msgs[robot_name][imu_name].angular_velocity.y = angular_vel[1]
+        self.imu_msgs[robot_name][imu_name].angular_velocity.z = angular_vel[2]
+        self.imu_msgs[robot_name][imu_name].linear_acceleration.x = linear_accel[0]
+        self.imu_msgs[robot_name][imu_name].linear_acceleration.y = linear_accel[1]
+        self.imu_msgs[robot_name][imu_name].linear_acceleration.z = linear_accel[2]
+        self.imu_msgs[robot_name][imu_name].header.stamp = Time(seconds=int(self.simulation.time),
                                         nanoseconds=int(self.simulation.time % 1 * 1e9)).to_msg()
-        return self.imu_msgs[name]
+        return self.imu_msgs[robot_name][imu_name]
     
-    def get_image_msgs(self):
+    def get_image_msgs(self, robot_name):
         # imgs = self.simulation.get_images_from_cameras()
         # if imgs["camera_left"] is not None and imgs["camera_right"] is not None:
         #     img_raw_left, img_raw_right = imgs["camera_left"], imgs["camera_right"]
@@ -235,21 +312,21 @@ class ROSInterface():
         #     return [self.camera_left_msg, self.camera_right_msg]
         # else:
         #     return [Image()] 
-        imgs = self.simulation.robots[self.robot_index].get_images_from_cameras()
-        for camera_name in self.camera_names:
+        imgs = self.simulation.robots[robot_name].get_images_from_cameras()
+        for camera_name in self.camera_names[robot_name]:
             if imgs[camera_name] is not None:
                 img_raw = imgs[camera_name]
-                self.camera_msgs[camera_name] = self.cv_bridge.cv2_to_imgmsg(img_raw, encoding='rgb8')
-                self.camera_msgs[camera_name].header.frame_id = camera_name
-                self.camera_msgs[camera_name].header.stamp = Time(seconds=int(self.simulation.time),
+                self.camera_msgs[robot_name][camera_name] = self.cv_bridge.cv2_to_imgmsg(img_raw, encoding='rgb8')
+                self.camera_msgs[robot_name][camera_name].header.frame_id = camera_name
+                self.camera_msgs[robot_name][camera_name].header.stamp = Time(seconds=int(self.simulation.time),
                                                 nanoseconds=int(self.simulation.time % 1 * 1e9)).to_msg()
-        if len(self.camera_msgs) == 0:
-            return [Image()]
-        return self.camera_msgs
+            else:
+                self.camera_msgs[robot_name][camera_name] = Image()
+        return self.camera_msgs[robot_name]
        
 
 
-    def publish_cameras(self):
+    def publish_cameras(self, robot_name):
         # if self.simulation.time - self.last_image_publish_time > 1 / self.image_publish_rate:
         #     msgs = self.get_image_msgs()
         #     if len(msgs) > 1:
@@ -260,16 +337,16 @@ class ROSInterface():
         #         self.camera_left_publisher.publish(msgs[0])
         #     self.last_image_publish_time = self.simulation.time
 
-        if self.simulation.time - self.last_image_publish_time > 1 / self.image_publish_rate:
-            msgs = self.get_image_msgs()
-            for camera_name in self.camera_names:
-                self.camera_publishers[camera_name].publish(msgs[camera_name])
-            self.last_image_publish_time = self.simulation.time
-
-    def publish_imu(self):
+        if self.simulation.time - self.last_image_publish_time[robot_name] > 1 / self.image_publish_rate[robot_name]:
+            msgs = self.get_image_msgs(robot_name)
+            for camera_name in self.camera_names[robot_name]:
+                self.camera_publishers[robot_name][camera_name].publish(msgs[camera_name])
+            self.last_image_publish_time[robot_name] = self.simulation.time
+    
+    def publish_imu(self, robot_name):
         #self.node.get_logger().info(f"Publishing IMU msg with time.seconds={int(self.simulation.time)}, nanoseconds = {int(self.simulation.time % 1 * 1e9)}")
-        for name in self.imu_names:
-            self.imu_publishers[name].publish(self.get_imu_msg(name))
+        for imu_name in self.imu_names[robot_name]:
+            self.imu_publishers[robot_name][imu_name].publish(self.get_imu_msg(robot_name, imu_name))
 
     def get_pressure_filtered_left(self):
         if len(self.simulation.pressure_sensors) == 0:
@@ -376,25 +453,25 @@ class ROSInterface():
             cop_r.point.y = 0.0
         self.cop_r_pub_.publish(cop_r)
 
-    def publish_true_odom(self):
-        position, orientation = self.simulation.robots[self.robot_index].get_robot_pose()
-        self.odom_msg.pose.pose.position.x = position[0]
-        self.odom_msg.pose.pose.position.y = position[1]
-        self.odom_msg.pose.pose.position.z = position[2]
-        self.odom_msg.pose.pose.orientation.x = orientation[0]
-        self.odom_msg.pose.pose.orientation.y = orientation[1]
-        self.odom_msg.pose.pose.orientation.z = orientation[2]
-        self.odom_msg.pose.pose.orientation.w = orientation[3]
-        self.true_odom_publisher.publish(self.odom_msg)
+    def publish_true_odom(self, robot_name):
+        position, orientation = self.simulation.robots[robot_name].get_robot_pose()
+        self.odom_msgs[robot_name].pose.pose.position.x = position[0]
+        self.odom_msgs[robot_name].pose.pose.position.y = position[1]
+        self.odom_msgs[robot_name].pose.pose.position.z = position[2]
+        self.odom_msgs[robot_name].pose.pose.orientation.x = orientation[0]
+        self.odom_msgs[robot_name].pose.pose.orientation.y = orientation[1]
+        self.odom_msgs[robot_name].pose.pose.orientation.z = orientation[2]
+        self.odom_msgs[robot_name].pose.pose.orientation.w = orientation[3]
+        self.true_odom_publishers[robot_name].publish(self.odom_msgs[robot_name])
 
-    def joint_goal_cb(self, msg: JointCommand):
+    def joint_goal_cb(self, msg: JointCommand, robot_name):
         # only put new goals into the goal vector
         i = 0
         for name in msg.joint_names:
             # [Sol] The commanded joint positions from walk engine for Stellazh can be a mess of serial and parallel one's
             # So if current simulated model doesn't contain the servo mentioned - just skip it in try/catch
             try:
-                self.simulation.robots[self.robot_index].actuators[name].set_value(msg.positions[i])                
+                self.simulation.robots[robot_name].actuators[name].set_value(msg.positions[i])                
             except KeyError:
                 pass
             i += 1
