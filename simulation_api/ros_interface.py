@@ -397,7 +397,7 @@ class ROSInterface():
                 self.simulation.robots[self.robot_index].actuators[name].set_value(msg.positions[i])                
             except KeyError:
                 pass
-            # i += 1
+            i += 1
         
 
     def reset_cb(self, msg):
