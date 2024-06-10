@@ -53,6 +53,7 @@ class Robot:
                                     camera_id): camera_id for camera_id in self.camera_ids}
         self.cameras = {}
         for camera_id, camera_name in zip(self.camera_ids, self.get_camera_names()):
+            print(f"CAMERA_ID, CAMERA_NAME: {camera_id} and {camera_name}")
             self.cameras[camera_name] = Camera(self.model, self.data, self.renderer, camera_id)
         
         # parsing sensors

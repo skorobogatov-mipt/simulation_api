@@ -133,7 +133,7 @@ class Simulation:
                 '''
                 TODO: remove hardcode  <-> make all xml files similar
                 '''
-                if robot_path == "/home/ss21mipt/stellazh/stellazh-description/mjcf/roki.xml":
+                if robot_path == "/root/workspace/src/roki2_description/roki2_description/mjcf/roki.xml":
                     frame.add('inertial', fullinertia="0.00065536 0.00083575 0.00122054 9.2e-07 4.771e-05 -3.8e-07", \
                             pos="-0.005217639693257018 0.026389449639372318 0.049232642874940134", mass="0.6978470671486154")
                 elif robot_path == "/home/ss21mipt/stellazh/stellazh-description/mjcf/ball.xml":
