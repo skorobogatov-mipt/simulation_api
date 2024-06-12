@@ -8,10 +8,6 @@ import mujoco
 import mujoco.viewer
 from dm_control import mjcf
 from dm_control import mujoco
-import PIL.Image
-import matplotlib.pyplot as plt
-import time
-import cv2
 import numpy as np
 import json
 

@@ -1,10 +1,6 @@
 #!/usr/bin/env python3
 import math
-import random
-import sys
-import os
 from time import sleep, time
-import cv2
 
 # mujoco
 import mujoco
@@ -12,12 +8,6 @@ import mujoco.viewer
 
 from scipy import signal
 
-# ros stuff
-import rclpy
-import tf_transformations
-import tf2_py
-import rospkg
-from ament_index_python import get_package_share_directory
 from transforms3d.euler import quat2euler, euler2quat
 from transforms3d.quaternions import quat2mat, rotate_vector, qinverse
 
