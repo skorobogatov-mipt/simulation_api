@@ -1,7 +1,6 @@
 import time
 import rclpy
 from rclpy.node import Node
-import sys
 from bitbots_msgs.msg import FootPressure, JointCommand
 from geometry_msgs.msg import PointStamped
 from nav_msgs.msg import Odometry
@@ -10,7 +9,6 @@ from rosgraph_msgs.msg import Clock
 from sensor_msgs.msg import JointState, Imu, Image
 from cv_bridge import CvBridge
 from std_msgs.msg import Float32, Bool
-from tf_transformations import euler_from_quaternion
 from functools import partial
 
 
