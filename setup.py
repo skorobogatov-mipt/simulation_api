@@ -14,6 +14,7 @@ setup(
         ('share/' + package_name, ['package.xml']),
         (os.path.join('share', package_name, 'config'), glob('config/*.yaml')),
         (os.path.join('share', package_name, 'launch'), glob('launch/*.launch')),
+        (os.path.join('share', package_name, 'config'), glob('simulation_api/*.json')),   
     ],
     install_requires=['setuptools', 'mujoco'],
     zip_safe=True,
