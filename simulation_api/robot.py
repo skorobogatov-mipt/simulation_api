@@ -197,7 +197,7 @@ class Robot:
     def get_robot_pose(self):
         position = self.data.body(self.base_link_name).xpos
         orientation = self.data.body(self.base_link_name).xquat
-        position = (position[0], position[0], position[0])
+        position = (position[0], position[1], position[2])
         orientation = (orientation[0], orientation[1], orientation[2], orientation[3])
         return position, orientation
     def get_base_position_and_orientation(self):

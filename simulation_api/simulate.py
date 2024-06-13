@@ -287,6 +287,12 @@ class Simulation:
                 robot2max_site_id = {robot_name: site_id}
                 self.robot2max_site_id.update(robot2max_site_id)
             prev_robot_name = robot_name
+    
+    def get_light_info(self):
+        return self.data.light_xpos, self.data.light_xdir
+
+    def get_bodies_info(self):
+        return self.data.xpos, self.data.xquat
 
     def step(self):
         mujoco.mj_step(self.model, self.data)
