@@ -1,15 +1,11 @@
 import time
 import rclpy
 from rclpy.node import Node
-<<<<<<< HEAD
-from bitbots_msgs.msg import FootPressure, JointCommand
-=======
 import sys
 
 from std_msgs.msg import Header
 
 from bitbots_msgs.msg import FootPressure, JointCommand, SimulationState
->>>>>>> websocket
 from geometry_msgs.msg import PointStamped
 from nav_msgs.msg import Odometry
 from rclpy.time import Time
