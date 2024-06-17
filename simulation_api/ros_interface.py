@@ -1,7 +1,15 @@
 import time
 import rclpy
 from rclpy.node import Node
+<<<<<<< HEAD
 from bitbots_msgs.msg import FootPressure, JointCommand
+=======
+import sys
+
+from std_msgs.msg import Header
+
+from bitbots_msgs.msg import FootPressure, JointCommand, SimulationState
+>>>>>>> websocket
 from geometry_msgs.msg import PointStamped
 from nav_msgs.msg import Odometry
 from rclpy.time import Time
@@ -125,6 +133,20 @@ class ROSInterface():
         self.simulation.set_filter_params(self.node.get_parameter("cutoff").get_parameter_value().integer_value,
                                           self.node.get_parameter("order").get_parameter_value().integer_value)
 
+        # create publisher to "/roki/to_websocket" Topic. Data: [...], [...]
+        simulation_state_topic = "/roki/to_websocket"
+        self.simulation_state_publisher = self.node.create_publisher(
+            SimulationState,
+            simulation_state_topic,
+            10,
+            )
+        simulation_state_timer_period = 0.03  # seconds
+        self.simulation_state_timer = self.node.create_timer(
+            simulation_state_timer_period, 
+            self.simulation_state_publisher_callback,
+            )
+        self.simulation_state_i = 0
+        
         # publisher
         self.left_foot_pressure_publisher = self.node.create_publisher(FootPressure,
                                                                        self.namespace + "foot_pressure_left/raw", 1)
@@ -491,3 +513,31 @@ class ROSInterface():
             restitution=self.node.get_parameter("restitution").get_parameter_value().double_value)
         self.simulation.set_filter_params(self.node.get_parameter("cutoff").get_parameter_value().integer_value,
                                           self.node.get_parameter("order").get_parameter_value().integer_value)
+
+    def simulation_state_publisher_callback(self):
+        msg = SimulationState(
+            header=Header(
+                stamp=self.node.get_clock().now().to_msg(),
+            ),
+        )
+
+        # get values
+        xpos, xquat, light_xpos, light_xdir = self.get_simulation_state()
+        
+        # msg filling
+        msg.xpos = xpos
+        msg.xquat = xquat
+        msg.light_xpos = light_xpos
+        msg.light_xdir = light_xdir
+        
+        # dirty hack. It shoud be replaced when forces will be available
+        msg.time = 0.
+
+        # msg publishing
+        self.simulation_state_publisher.publish(msg)
+        self.simulation_state_i += 1
+
+    def get_simulation_state(self):
+        xpos, xquat = self.simulation.get_bodies_info()
+        light_xpos, light_xdir = self.simulation.get_light_info()
+        return xpos.reshape(-1).tolist(), xquat.reshape(-1).tolist(), light_xpos.reshape(-1).tolist(), light_xdir.reshape(-1).tolist()

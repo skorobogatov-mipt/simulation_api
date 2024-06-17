@@ -11,6 +11,9 @@
             <param from="$(find-pkg-share simulation_api)/config/config.yaml"/>
         </node>
     </group>
+
+    <node pkg="simulation_api" exec="websocket" name="websocket_sender_node"/>
+
     <!-- <include file="$(find-pkg-share wolfgang_webots_sim)/launch/imu_filter_sim.launch">
         <arg name="sim" value="true"/>
     </include> -->
