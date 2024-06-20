@@ -21,7 +21,8 @@ async def send_to_websocket(websocket):
     if start == False:
         try:
             message = await asyncio.wait_for(websocket.recv(), timeout=1)
-            if message == websocket_sender.start_word:
+            packet = json.loads(message)
+            if packet["Status"] == websocket_sender.start_word:
                 start = True
         except asyncio.TimeoutError:
             print('Simulation Docker do not receive message from Jango to start sending simulation state')
@@ -40,7 +41,7 @@ class WebsocketSender(Node):
             10,
             )
         self.response_packet = None
-        self.start_word = "hahaha"
+        self.start_word = "Running"
 
     async def sub_callback(self, msg: SimulationState):
         self.response_packet = json.dumps({
