@@ -300,7 +300,15 @@ class Simulation:
         self.time += self.timestep
 
     def reset_simulation(self):
-        pass
+        '''
+        IT IS DIRTY HACK. NO RESET NOW AT ALL!!! TODO: rewrite this hack.
+        '''
+        for i, robot_name in enumerate(self.scene_objects["Robots"].keys()):
+            if self.scene_objects["Robots"][robot_name]["num_of_robots"] > 0:
+                spawn_pose = self.scene_objects["Robots"][robot_name]["spawn_pose"]
+                spawn_quat = [1., 0., 0., 1.]
+                self.robots[robot_name].reset_robot_pose(spawn_pose, spawn_quat)
+
 
 if __name__ == '__main__':
     config_file = "setup.json"

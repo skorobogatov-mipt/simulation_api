@@ -207,8 +207,12 @@ class ROSInterface():
                                                             partial(self.joint_goal_cb, robot_name=robot_name),
                                                             1)
 
-        self.reset_subscriber = self.node.create_subscription(Bool, self.namespace + "reset",
-                                                              self.reset_cb, 1)
+        # create publisher to "/roki/frontend_sim_params" Topic. Data: Bool
+        self.reset_subscriber = self.node.create_subscription(Bool,
+                                    self.namespace + "/" + robot_name + "/frontend_sim_params",
+                                    self.reset_cb,
+                                    1,
+        )
         
         # CVBridge for cameras
         self.cv_bridge = CvBridge()
@@ -494,7 +498,9 @@ class ROSInterface():
         
 
     def reset_cb(self, msg):
-        self.simulation.reset()
+        # self.node.get_logger().info(f"reset: {msg.data}")
+        if msg.data:
+            self.simulation.reset_simulation()
 
     def parameters_callback(self, params):
         # we just get all parameters again, since it is easier
