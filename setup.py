@@ -27,7 +27,8 @@ setup(
         'console_scripts': [
             f'simulation_headless = {package_name}.simulation_headless_node:main',
             f'simulation_with_gui = {package_name}.simulation_with_gui_node:main',
-            f'websocket = {package_name}.ros2websocket_sender_node:main',
+            f'to_websocket = {package_name}.ros2websocket_sender_node:main',
+            f'from_websocket = {package_name}.ros2websocket_receiver_node:main',
         ],
     },
 )
