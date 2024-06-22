@@ -16,17 +16,12 @@ async def server():
 
 async def send_to_websocket(websocket):
     global websocket_sender
-    try:
-        message = await asyncio.wait_for(websocket.recv(), timeout=10)
+    async for message in websocket:
         packet = json.loads(message)
-        if packet["Status"] == websocket_sender.start_word:
-            start = True
-    except asyncio.TimeoutError:
-        print('Simulation Docker do not receive message from Django to start sending simulation state')
-    while True:
-        await websocket.send(websocket_sender.response_packet)
-        # print("HAVE SENT")
-        await asyncio.sleep(0.01)
+        if packet is not None and packet["Status"] == websocket_sender.start_word:
+            while True:
+                await websocket.send(websocket_sender.response_packet)
+                await asyncio.sleep(0.01)
 
 class WebsocketSender(Node):
     def __init__(self):

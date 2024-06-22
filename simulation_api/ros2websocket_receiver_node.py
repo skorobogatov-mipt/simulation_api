@@ -30,16 +30,10 @@ async def server():
 
 async def get_from_websocket(websocket):
     global AdaptorNode
-    # while True:
-    try:
-        # message = await asyncio.wait_for(websocket.recv(), timeout=0.1)
-        message = await websocket.recv()  
-        print(message)
+    async for message in websocket:
+        await websocket.send(message)
         AdaptorNode.frontend_sim_params = json.loads(message)
         await asyncio.sleep(0.1)
-
-    except asyncio.TimeoutError:
-        print('Jango do not give an msg with elemnents of control')
 
 class WebsocketReceiver(Node):
     def __init__(self):
