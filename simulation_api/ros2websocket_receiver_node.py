@@ -25,15 +25,19 @@ TODO: Divide into 2 classes. Tkinter and Frontend
 AdaptorNode = None
 
 async def server():
-    async with serve(get_from_websocket, '0.0.0.0', 8755):
+    async with serve(get_from_websocket, '0.0.0.0', 8755, ping_interval=None):
         await asyncio.Future()  # run forever
 
 async def get_from_websocket(websocket):
     global AdaptorNode
     async for message in websocket:
-        await websocket.send(message)
-        AdaptorNode.frontend_sim_params = json.loads(message)
-        await asyncio.sleep(0.1)
+        try:
+            await websocket.send(message)
+            AdaptorNode.frontend_sim_params = json.loads(message)
+            await asyncio.sleep(0.1)
+        except Exception as e:
+            print(str(e))
+
 
 class WebsocketReceiver(Node):
     def __init__(self):

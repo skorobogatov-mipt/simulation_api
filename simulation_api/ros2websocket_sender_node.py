@@ -11,17 +11,22 @@ from bitbots_msgs.msg import FootPressure, JointCommand, SimulationState
 websocket_sender = None
 
 async def server():
-    async with serve(send_to_websocket, '0.0.0.0', 8775):
+    async with serve(send_to_websocket, '0.0.0.0', 8775, ping_interval=None):
         await asyncio.Future()  # run forever
 
 async def send_to_websocket(websocket):
     global websocket_sender
     async for message in websocket:
+
         packet = json.loads(message)
         if packet is not None and packet["Status"] == websocket_sender.start_word:
             while True:
-                await websocket.send(websocket_sender.response_packet)
-                await asyncio.sleep(0.01)
+                try:
+                    await websocket.send(websocket_sender.response_packet)
+                    await asyncio.sleep(0.01)
+                except Exception as e:
+                    print(str(e))
+                    break
 
 class WebsocketSender(Node):
     def __init__(self):
