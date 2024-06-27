@@ -130,13 +130,14 @@ class ROSInterface():
                                           self.node.get_parameter("order").get_parameter_value().integer_value)
 
         # create publisher to "/roki/to_websocket" Topic. Data: [...], [...]
+        self.sim_state_fps = 30
         simulation_state_topic = "/roki/to_websocket"
         self.simulation_state_publisher = self.node.create_publisher(
             SimulationState,
             simulation_state_topic,
             10,
             )
-        simulation_state_timer_period = 0.03  # seconds
+        simulation_state_timer_period = 1 / self.sim_state_fps  # seconds
         self.simulation_state_timer = self.node.create_timer(
             simulation_state_timer_period, 
             self.simulation_state_publisher_callback,
