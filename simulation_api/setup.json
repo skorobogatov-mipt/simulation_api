@@ -1,6 +1,6 @@
 {
     "Scene": {
-        "path_to_xml": "/root/workspace/install/roki2_description/share/roki2_description/mjcf/scene.xml"
+        "path_to_xml": "/root/workspace/install/roki2_description/share/roki2_description/mjcf/scenes/balls_scene.xml"
     },
     "Robots": {
         "stellazh": {
