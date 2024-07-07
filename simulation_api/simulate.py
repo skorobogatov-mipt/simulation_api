@@ -121,21 +121,18 @@ class Simulation:
             for robot_index in range(self.scene_objects["Robots"][robot_name]["num_of_robots"]):
                 robot = mjcf.from_path(robot_path)
                 site_name = "attachment_site_" + str(site_index)
-                spawn_pose = self.scene_objects["Robots"][robot_name]["spawn_pose"]
-                spawn_pose[1] += robot_index
-                spawn_site = self.arena.worldbody.add('site', name=site_name, pos=spawn_pose, \
-                                                    quat="1. 0. 0. 1.")
+                spawn_position = self.scene_objects["Robots"][robot_name]["spawn_position"]
+                spawn_position[1] += robot_index
+                spawn_quat = self.scene_objects["Robots"][robot_name]["spawn_quat"]
+                
+                spawn_site = self.arena.worldbody.add(
+                    'site',
+                    name=site_name,
+                    pos=spawn_position,
+                    quat=spawn_quat,
+                    group=4 # make it invisible
+                )
                 frame = spawn_site.attach(robot)
-                '''
-                TODO: remove hardcode  <-> make all xml files similar
-                '''
-                # if robot_path == "/root/workspace/src/roki2_description/roki2_description/mjcf/roki.xml":
-                if "roki.xml" in robot_path:
-                    frame.add('inertial', fullinertia="0.00065536 0.00083575 0.00122054 9.2e-07 4.771e-05 -3.8e-07", \
-                            pos="-0.005217639693257018 0.026389449639372318 0.049232642874940134", mass="0.6978470671486154")
-                elif robot_path == "/home/ss21mipt/stellazh/stellazh-description/mjcf/ball.xml":
-                    frame.add('inertial', fullinertia="0.00018851 4.543e-05 0.0001986 1e-08 1.32e-06 8e-08", \
-                            mass="0.015761065350197656", pos = "0 0 0.")
                     
                 frame.add('freejoint', name='floating_base_joint')
                 site_index += 1
@@ -147,10 +144,17 @@ class Simulation:
             for object_index in range(self.scene_objects["Objects"][object_name]["num_of_objects"]):
                 object = mjcf.from_path(object_path)
                 site_name = "attachment_site_" + str(site_index)
-                spawn_pose = self.scene_objects["Objects"][object_name]["spawn_pose"]
-                spawn_pose[1] += object_index
-                spawn_site = self.arena.worldbody.add('site', name=site_name, pos=spawn_pose, \
-                                                    quat="1. 0. 0. 1.")
+                spawn_position = self.scene_objects["Objects"][object_name]["spawn_position"]
+                spawn_position[1] += object_index
+                spawn_quat = self.scene_objects["Objects"][object_name]["spawn_quat"]
+                
+                spawn_site = self.arena.worldbody.add(
+                    'site',
+                    name=site_name,
+                    pos=spawn_position,
+                    quat=spawn_quat,
+                    group=4 # make it invisible
+                )
                 frame = spawn_site.attach(object)
                 frame.add('freejoint', name='floating_base_joint')
                 site_index += 1
@@ -161,9 +165,9 @@ class Simulation:
         self.get_robot_cameras()
         self.get_robot_sensors()
         self.get_robot_sites()
-
         print(self.robot_names, self.robot2max_joint_id, self.robot2max_ctrl_id, \
               self.robot2max_camera_id, self.robot2max_sensor_id, self.robot2max_site_id)
+
     def add_robots(self):
         first_joint_id = 0
         first_actuator_id = 0
@@ -182,10 +186,29 @@ class Simulation:
             site_ids, first_site_id = self.get_robot_site_ids(robot_name, first_site_id)
             print(joint_ids, actuator_ids)
             print(robot_name)
-            self.robots[robot_name] = Robot(self.model, self.data, self.renderer, base_link_name, \
-                                            floating_base_joint_name, joint_ids, actuator_ids, \
-                                            camera_ids, sensor_ids, site_ids, \
-                                            self.robot2init_actuator_poses[robot_name.split('_')[0]])
+            self.robots[robot_name] = Robot(
+                self.model,
+                self.data,
+                self.renderer,
+                base_link_name,
+                floating_base_joint_name,
+                joint_ids,
+                actuator_ids,
+                camera_ids,
+                sensor_ids,
+                site_ids,
+                self.robot2init_actuator_poses[robot_name.split('_')[0]]
+            )
+    
+    def get_robot_names(self):
+        for body_id in range(1, self.model.nbody):
+            body_name = mujoco.mj_id2name(self.model, \
+                                          mujoco.mjtObj.mjOBJ_BODY, body_id)
+            if body_name[-1] == '/':
+                self.robot_names.append(body_name[:-1])
+
+    ############### GETTING ROBOT'S INDEXES ###############
+
     def get_robot_joint_ids(self, robot_name, first_joint_id):
         joint_ids = []
         if robot_name in self.robot2max_joint_id.keys():
@@ -193,6 +216,7 @@ class Simulation:
                                             self.robot2max_joint_id[robot_name] + 1)]
             first_joint_id = self.robot2max_joint_id[robot_name] + 1    
         return joint_ids, first_joint_id
+
     def get_robot_actuator_ids(self, robot_name, first_actuator_id):
         actuator_ids = []
         if robot_name in self.robot2max_ctrl_id.keys():
@@ -200,6 +224,7 @@ class Simulation:
                                                self.robot2max_ctrl_id[robot_name] + 1)]
             first_actuator_id = self.robot2max_ctrl_id[robot_name] + 1
         return actuator_ids, first_actuator_id
+
     def get_robot_camera_ids(self, robot_name, first_camera_id):
         camera_ids = []
         if robot_name in self.robot2max_camera_id.keys():
@@ -207,6 +232,7 @@ class Simulation:
                                              self.robot2max_camera_id[robot_name] + 1)]
             first_camera_id = self.robot2max_camera_id[robot_name] + 1
         return camera_ids, first_camera_id
+
     def get_robot_sensor_ids(self, robot_name, first_sensor_id):
         sensor_ids = []
         if robot_name in self.robot2max_sensor_id.keys():
@@ -214,6 +240,7 @@ class Simulation:
                                              self.robot2max_sensor_id[robot_name] + 1)]
             first_sensor_id = self.robot2max_sensor_id[robot_name] + 1
         return sensor_ids, first_sensor_id
+
     def get_robot_site_ids(self, robot_name, first_site_id):
         site_ids = []
         if robot_name in self.robot2max_site_id.keys():
@@ -222,13 +249,8 @@ class Simulation:
             first_site_id = self.num_robot + self.robot2max_site_id[robot_name] + 1
         return site_ids, first_site_id
 
+    ############### IN HELP TO GETTING ROBOT'S INDEXES ###############
 
-    def get_robot_names(self):
-        for body_id in range(1, self.model.nbody):
-            body_name = mujoco.mj_id2name(self.model, \
-                                          mujoco.mjtObj.mjOBJ_BODY, body_id)
-            if body_name[-1] == '/':
-                self.robot_names.append(body_name[:-1])
     def get_robot_joints(self):
         prev_robot_name = ""
         for joint_id in range(self.model.njnt - 1, -1, -1):
@@ -239,6 +261,7 @@ class Simulation:
                 robot2max_joint_id = {robot_name: joint_id}
                 self.robot2max_joint_id.update(robot2max_joint_id)
             prev_robot_name = robot_name
+
     def get_robot_actuators(self):
         prev_robot_name = ""
         for actuator_id in range(self.model.nu - 1, -1, -1):
@@ -249,6 +272,7 @@ class Simulation:
                 robot2max_ctrl_id = {robot_name: actuator_id}
                 self.robot2max_ctrl_id.update(robot2max_ctrl_id)
             prev_robot_name = robot_name
+
     def get_robot_cameras(self):
         prev_robot_name = ""
         for camera_id in range(self.model.ncam - 1, -1, -1):
@@ -259,6 +283,7 @@ class Simulation:
                 robot2max_camera_id = {robot_name: camera_id}
                 self.robot2max_camera_id.update(robot2max_camera_id)
             prev_robot_name = robot_name
+
     def get_robot_sensors(self):
         prev_robot_name = ""
         for sensor_id in range(self.model.nsensor - 1, -1, -1):
@@ -269,6 +294,7 @@ class Simulation:
                 robot2max_sensor_id = {robot_name: sensor_id}
                 self.robot2max_sensor_id.update(robot2max_sensor_id)
             prev_robot_name = robot_name
+
     def get_robot_sites(self):
         prev_robot_name = ""
         '''
