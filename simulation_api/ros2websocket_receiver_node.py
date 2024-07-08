@@ -34,6 +34,7 @@ async def get_from_websocket(websocket):
         try:
             await websocket.send(message)
             AdaptorNode.frontend_sim_params = json.loads(message)
+            AdaptorNode.new_message = True
             await asyncio.sleep(0.1)
         except Exception as e:
             print(str(e))
@@ -57,6 +58,7 @@ class WebsocketReceiver(Node):
 
         self.frontend_sim_params = None
         self.reset = False
+        self.new_message = False
 
     def data_check(self):
         for param_name, param_value in self.frontend_sim_params["data"].items():
@@ -82,9 +84,12 @@ class WebsocketReceiver(Node):
         # print("HAVE PUBLISHED")
         
     def frontend_sim_params_callback(self):
-        if self.frontend_sim_params is not None:
+        if self.frontend_sim_params is not None and self.new_message:
             self.publish_frontend_sim_params()
             print("HAVE PUBLISHED")
+            self.reset = False
+            self.new_message = False
+
 
 async def spin_once(minimal_publisher):
     rclpy.spin_once(minimal_publisher)
