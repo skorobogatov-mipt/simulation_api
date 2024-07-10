@@ -327,8 +327,8 @@ class Simulation:
         '''
         for i, robot_name in enumerate(self.scene_objects["Robots"].keys()):
             if self.scene_objects["Robots"][robot_name]["num_of_robots"] > 0:
-                spawn_pose = self.scene_objects["Robots"][robot_name]["spawn_pose"]
-                spawn_quat = [1., 0., 0., 1.]
+                spawn_pose = self.scene_objects["Robots"][robot_name]["spawn_position"]
+                spawn_quat = self.scene_objects["Robots"][robot_name]["spawn_quat"]
                 self.robots[robot_name].reset_robot_pose(spawn_pose, spawn_quat)
 
 
