@@ -35,6 +35,7 @@ async def send_coro():
                 await websocket.send(websocket_sender.response_packet)
             except Exception as e:
                 logger.warning(e)
+                sim_socket_status = False
         await asyncio.sleep(0.01)
 
 async def send_to_websocket(websocket):
