@@ -203,7 +203,7 @@ class ROSInterface():
                 print(f"camera_mask_publishers[{robot_name}][{camera_name}]")
                 self.camera_mask_publishers[robot_name][camera_name] = self.node.create_publisher(Image, self.namespace + camera_name + "/true_mask", 1)
 
-        self.is_masks_available = True
+        self.is_masks_available = False
         self.mask_id = 3
 
         self.clock_publisher = self.node.create_publisher(Clock, self.namespace + "clock", 1)
@@ -238,16 +238,17 @@ class ROSInterface():
                                     1,
         )
 
-        # self.true_mask_publisher = self.node.create_publisher(Image,
-        #                             self.namespace + "/" + robot_name + "/true_mask",
-        #                             1,
-        # )
+        self.mask_available_subscriber = self.node.create_subscription(Bool,
+                                    self.namespace + "/" + robot_name + "/checker_start",
+                                    self.mask_available_cb,
+                                    1,
+        )
 
-        # self.is_mask_available_subscriber = self.node.create_subscription(Bool,
-        #                             self.namespace + "/" + robot_name + "/checker_params",
-        #                             self.is_mask_available_cb,
-        #                             1,
-        # )
+        self.mask_unavailable_subscriber = self.node.create_subscription(Bool,
+                                    self.namespace + "/" + robot_name + "/checker_stop",
+                                    self.mask_unavailable_cb,
+                                    1,
+        )
         
         # CVBridge for cameras
         self.cv_bridge = CvBridge()
@@ -575,10 +576,14 @@ class ROSInterface():
     #     msg = None
     #     self.true_mask_publisher.publish(msg)
 
-    # def is_mask_available_cb(self, msg):
-    #     body = None
-    #     if msg.data:
-    #         self.get_mask(body)
+    # ID of body is hardcoded in the begining of this script
+    def mask_available_cb(self, msg):
+        if msg.data:
+            self.is_masks_available = True
+
+    def mask_unavailable_cb(self, msg):
+        if msg.data:
+            self.is_masks_available = False
 
     def parameters_callback(self, params):
         # we just get all parameters again, since it is easier
