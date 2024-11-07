@@ -169,6 +169,11 @@ class Robot:
     def step_cameras(self):
         for camera_name in self.camera_name2id:
             self.cameras[camera_name].camera_step()
+
+    # Steps for simulation step
+    def step_cameras_masks(self):
+        for camera_name in self.camera_name2id:
+            self.cameras[camera_name].camera_mask_step()
     
     def step_pressure_filters(self):
         pass
@@ -327,6 +332,16 @@ class Robot:
             image_dict = {camera_name: image}
             images_dict.update(image_dict)
         return images_dict
+
+    def get_image_masks_from_cameras(self, geom_id): # in ros_interface
+        masks_dict = {}
+        for camera_name in self.camera_name2id:
+            self.cameras[camera_name].camera_mask_step(geom_id)
+            # BAD. get_image_mask() receive you mask of geom_id. Architecturely incorrect
+            mask = self.cameras[camera_name].get_image_mask()
+            masks_dict = {camera_name: mask}
+            masks_dict.update(masks_dict)
+        return masks_dict
 
     # Applying forces to robot
     def apply_force(self, body_id, force, position):

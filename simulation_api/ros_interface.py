@@ -27,10 +27,17 @@ class ROSInterface():
         self.last_image_publish_time = {}
         for robot_name in self.simulation.robot_names:
             self.last_image_publish_time[robot_name] = 0
+        self.last_image_mask_publish_time = {}
+        for robot_name in self.simulation.robot_names:
+            self.last_image_mask_publish_time[robot_name] = 0
+
         # self.image_publish_rate = 5.0
         self.image_publish_rate = {}
         for robot_name in self.simulation.robot_names:
             self.image_publish_rate[robot_name] = 5.0
+        self.image_mask_publish_rate = {}
+        for robot_name in self.simulation.robot_names:
+            self.image_mask_publish_rate[robot_name] = 5.0
         self.last_linear_vel = (0, 0, 0)
 
         # we just use the first robot
@@ -88,6 +95,12 @@ class ROSInterface():
             self.camera_msgs[robot_name] = {}
             for camera_name in self.camera_names[robot_name]:
                 self.camera_msgs[robot_name][camera_name] = Image()
+
+        self.camera_mask_msgs = {}
+        for robot_name in self.simulation.robot_names:
+            self.camera_mask_msgs[robot_name] = {}
+            for camera_name in self.camera_names[robot_name]:
+                self.camera_mask_msgs[robot_name][camera_name] = Image()
 
 
         self.clock_msg = Clock()
@@ -182,6 +195,16 @@ class ROSInterface():
             for camera_name in self.camera_names[robot_name]:
                 print(f"camera_publishers[{robot_name}][{camera_name}]")
                 self.camera_publishers[robot_name][camera_name] = self.node.create_publisher(Image, self.namespace + camera_name + "/raw", 1)
+        
+        self.camera_mask_publishers = {}
+        for robot_name in self.simulation.robot_names:
+            self.camera_mask_publishers[robot_name] = {}
+            for camera_name in self.camera_names[robot_name]:
+                print(f"camera_mask_publishers[{robot_name}][{camera_name}]")
+                self.camera_mask_publishers[robot_name][camera_name] = self.node.create_publisher(Image, self.namespace + camera_name + "/true_mask", 1)
+
+        self.is_masks_available = True
+        self.mask_id = 3
 
         self.clock_publisher = self.node.create_publisher(Clock, self.namespace + "clock", 1)
         self.real_time_factor_publisher = self.node.create_publisher(Float32, self.namespace + "real_time_factor", 1)
@@ -214,6 +237,17 @@ class ROSInterface():
                                     self.reset_cb,
                                     1,
         )
+
+        # self.true_mask_publisher = self.node.create_publisher(Image,
+        #                             self.namespace + "/" + robot_name + "/true_mask",
+        #                             1,
+        # )
+
+        # self.is_mask_available_subscriber = self.node.create_subscription(Bool,
+        #                             self.namespace + "/" + robot_name + "/checker_params",
+        #                             self.is_mask_available_cb,
+        #                             1,
+        # )
         
         # CVBridge for cameras
         self.cv_bridge = CvBridge()
@@ -226,6 +260,8 @@ class ROSInterface():
             self.publish_cameras(robot_name)
             # self.publish_foot_pressure()
             self.publish_true_odom(robot_name)
+            if self.is_masks_available:
+                self.publish_camera_masks(robot_name, self.mask_id)
         
         self.clock_msg.clock = Time(seconds=int(self.simulation.time),
                                     nanoseconds=self.simulation.time % 1 * 1e9).to_msg()
@@ -344,7 +380,19 @@ class ROSInterface():
             else:
                 self.camera_msgs[robot_name][camera_name] = Image()
         return self.camera_msgs[robot_name]
-       
+
+    def get_image_masks_msgs(self, robot_name, geom_id):
+        masks = self.simulation.robots[robot_name].get_image_masks_from_cameras(geom_id)
+        for camera_name in self.camera_names[robot_name]:
+            if masks[camera_name] is not None:
+                img_raw = masks[camera_name]
+                self.camera_mask_msgs[robot_name][camera_name] = self.cv_bridge.cv2_to_imgmsg(img_raw, encoding='passthrough')
+                self.camera_mask_msgs[robot_name][camera_name].header.frame_id = camera_name
+                self.camera_mask_msgs[robot_name][camera_name].header.stamp = Time(seconds=int(self.simulation.time),
+                                                nanoseconds=int(self.simulation.time % 1 * 1e9)).to_msg()
+            else:
+                self.camera_mask_msgs[robot_name][camera_name] = Image()
+        return self.camera_mask_msgs[robot_name]
 
 
     def publish_cameras(self, robot_name):
@@ -363,6 +411,24 @@ class ROSInterface():
             for camera_name in self.camera_names[robot_name]:
                 self.camera_publishers[robot_name][camera_name].publish(msgs[camera_name])
             self.last_image_publish_time[robot_name] = self.simulation.time
+
+    def publish_camera_masks(self, robot_name, geom_id):
+        # if self.simulation.time - self.last_image_publish_time > 1 / self.image_publish_rate:
+        #     msgs = self.get_image_msgs()
+        #     if len(msgs) > 1:
+        #         image_msg_left, image_msg_right = msgs[0], msgs[1]
+        #         self.camera_left_publisher.publish(image_msg_left)
+        #         self.camera_right_publisher.publish(image_msg_right)
+        #     else:
+        #         self.camera_left_publisher.publish(msgs[0])
+        #     self.last_image_publish_time = self.simulation.time
+
+        if self.simulation.time - self.last_image_mask_publish_time[robot_name] > 1 / self.image_mask_publish_rate[robot_name]:
+            self.node.get_logger().info("I am IN")
+            msgs = self.get_image_masks_msgs(robot_name, geom_id)
+            for camera_name in self.camera_names[robot_name]:
+                self.camera_mask_publishers[robot_name][camera_name].publish(msgs[camera_name])
+            self.last_image_mask_publish_time[robot_name] = self.simulation.time
     
     def publish_imu(self, robot_name):
         #self.node.get_logger().info(f"Publishing IMU msg with time.seconds={int(self.simulation.time)}, nanoseconds = {int(self.simulation.time % 1 * 1e9)}")
@@ -502,6 +568,17 @@ class ROSInterface():
         # self.node.get_logger().info(f"reset: {msg.data}")
         if msg.data:
             self.simulation.reset_simulation()
+
+    # def get_mask(self, body):
+    #     self.simulation.get_mask(robot_name, body)
+    #     mask = None
+    #     msg = None
+    #     self.true_mask_publisher.publish(msg)
+
+    # def is_mask_available_cb(self, msg):
+    #     body = None
+    #     if msg.data:
+    #         self.get_mask(body)
 
     def parameters_callback(self, params):
         # we just get all parameters again, since it is easier
