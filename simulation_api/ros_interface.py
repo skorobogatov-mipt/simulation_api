@@ -349,20 +349,6 @@ class ROSInterface():
         return self.imu_msgs[robot_name][imu_name]
     
     def get_image_msgs(self, robot_name):
-        # imgs = self.simulation.get_images_from_cameras()
-        # if imgs["camera_left"] is not None and imgs["camera_right"] is not None:
-        #     img_raw_left, img_raw_right = imgs["camera_left"], imgs["camera_right"]
-        #     self.camera_left_msg = self.cv_bridge.cv2_to_imgmsg(img_raw_left, encoding='rgb8')
-        #     self.camera_left_msg.header.frame_id = "camera_left"
-        #     self.camera_left_msg.header.stamp = Time(seconds=int(self.simulation.time),
-        #                                     nanoseconds=int(self.simulation.time % 1 * 1e9)).to_msg()
-        #     self.camera_right_msg = self.cv_bridge.cv2_to_imgmsg(img_raw_right, encoding='rgb8')
-        #     self.camera_right_msg.header.frame_id = "camera_right"
-        #     self.camera_right_msg.header.stamp = Time(seconds=int(self.simulation.time),
-        #                                     nanoseconds=int(self.simulation.time % 1 * 1e9)).to_msg()
-        #     return [self.camera_left_msg, self.camera_right_msg]
-        # else:
-        #     return [Image()] 
         imgs = self.simulation.robots[robot_name].get_images_from_cameras()
         success_imgs = []
         for camera_name in self.camera_names[robot_name]:
@@ -558,8 +544,7 @@ class ROSInterface():
             self.is_masks_available = True
 
     def mask_unavailable_cb(self, msg):
-        if msg.data:
-            self.is_masks_available = False
+        self.is_masks_available = False
 
     def parameters_callback(self, params):
         # we just get all parameters again, since it is easier
