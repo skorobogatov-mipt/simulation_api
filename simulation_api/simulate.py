@@ -29,6 +29,9 @@ class Simulation:
         self.gui_fps = 60
         self.gui_step_counter = 0
         self.time = 0
+        self.render_cameras = True
+        self.cam_fps = 3
+        self.cam_step_counter = 0
         '''
         Important to pause simulation while load_models() is running
         '''
@@ -78,6 +81,8 @@ class Simulation:
 
         if self.gui:
             self.viewer = mujoco.viewer.launch_passive(self.model, self.data)
+        
+        self.geom_id = 3
 
     def handle_gui(self):
         pass
@@ -319,6 +324,12 @@ class Simulation:
                 self.viewer.sync()
                 self.gui_step_counter = 0
             self.gui_step_counter += 1
+        if self.render_cameras:
+            if self.cam_step_counter > 1.0 / self.timestep / self.cam_fps:
+                self.robots["roki"].step_cameras()
+                self.robots["roki"].step_cameras_masks(self.geom_id)
+                self.cam_step_counter = 0
+            self.cam_step_counter += 1
         self.time += self.timestep
 
     def reset_simulation(self):

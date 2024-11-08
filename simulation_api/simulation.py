@@ -106,7 +106,7 @@ class Simulation:
         # time step should be at 240Hz (due to pyBullet documentation)
         self.timestep = 0.002
         self.gui_fps = 60
-        self.cam_fps = 3
+        self.cam_fps = 10
         # standard parameters seem to be best. leave them like they are
         # p.setPhysicsEngineParameter(fixedTimeStep=self.timestep, numSubSteps=1)
         # no real time, as we will publish own clock, but we have option to switch to real_time by waiting
