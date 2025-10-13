@@ -8,8 +8,10 @@ import logging
 from websockets.server import serve
 from websockets import ConnectionClosedOK
 from websockets.frames import Close
+import msgpack
 
 from bitbots_msgs.msg import FootPressure, JointCommand, SimulationState
+from std_msgs.msg import Bool
 
 websocket_sender = None
 global sim_socket_status
@@ -32,7 +34,8 @@ async def send_coro():
         if sim_socket_status:
             websocket = websocket_to_send
             try:
-                await websocket.send(websocket_sender.response_packet)
+                packed = msgpack.packb(websocket_sender.response_packet)
+                await websocket.send_bytes(packed)
             except Exception as e:
                 logger.warning(e)
                 sim_socket_status = False
@@ -44,14 +47,18 @@ async def send_to_websocket(websocket):
     global websocket_to_send
     logger.info(websocket)
     async for message in websocket:
-        packet = json.loads(message)
-        if packet is not None and packet["Status"] == websocket_sender.start_word:
+        packet = msgpack.unpackb(message, strict_map_key=False)
+        if packet is not None and sim_socket_status:
+            websocket_sender.frontend_sim_params = packet
+            websocket_sender.new_message = True
+        packet_status = packet.get("Status", None)
+        if packet_status is not None and packet_status == websocket_sender.start_word:
             logger.info("Changed to true")
             sim_socket_status = True
             websocket_to_send = websocket
         logger.info("passed loop")
         logger.info(packet)
-        if packet is not None and packet["Status"] == "Stop":
+        if packet_status is not None and packet_status == "Stop":
             logger.info("Closing" + str(packet))
             sim_socket_status = False
             logger.warning("STOP")
@@ -69,6 +76,29 @@ class WebsocketSender(Node):
         self.response_packet = None
         self.start_word = "Running"
 
+        # create publisher to "/roki/frontend_sim_params" Topic. Data: Bool
+        frontend_sim_params_topic = '/roki/frontend_sim_params'
+        self.front_params_publisher = self.create_publisher(Bool,
+                                                            frontend_sim_params_topic,
+                                                            5)
+        timer_period = 1  # seconds
+        self.timer = self.create_timer(timer_period, self.frontend_sim_params_callback)
+        self.i = 0
+
+        # msg creating
+        self.msg = Bool()
+
+        self.frontend_sim_params = None
+        self.reset = False
+        self.new_message = False
+
+    def frontend_sim_params_callback(self):
+        if self.frontend_sim_params is not None and self.new_message:
+            self.publish_frontend_sim_params()
+            print("HAVE PUBLISHED")
+            self.reset = False
+            self.new_message = False
+
     async def sub_callback(self, msg: SimulationState):
         self.response_packet = json.dumps({
             "xpos": list(msg.xpos),
@@ -78,6 +108,30 @@ class WebsocketSender(Node):
             "time": msg.time,
         })
         # print("CALLBACK IS DONE")
+
+    def data_check(self):
+        for param_name, param_value in self.frontend_sim_params["data"].items():
+            '''
+            {"data": {
+                "reset": bool
+                }
+            }
+            '''
+            if isinstance(param_value, bool):
+                self.reset = param_value
+
+    def publish_frontend_sim_params(self):
+        # chack data
+        self.data_check()
+        # print(self.frontend_sim_params["data"])
+
+        # msg filling
+        self.msg.data = self.reset
+
+        # msg publishing
+        self.front_params_publisher.publish(self.msg)
+        # print("HAVE PUBLISHED")
+        
 
 async def spin_once(minimal_publisher):
     rclpy.spin_once(minimal_publisher)
