@@ -19,6 +19,7 @@ class Robot:
         self.base_link_name = base_link_name
         self.floating_base_joint_name = floating_base_joint_name
         # passive_joint_ids will be updated later
+        print('cur joint ids:', joint_ids)
         self.passive_joint_ids = joint_ids[1:]  # TODO: floating base joint is the smallest id. it should not be in joint ids
 
         # parsing and initialize actuators
@@ -30,10 +31,10 @@ class Robot:
             '''
             name="RHipYaw" joint="RHipYaw_joint"
             '''
-            print(actuator_name)
+            print('actuator name:', actuator_name)
             joint_name = actuator_name + "_joint"
             joint_id = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_JOINT, joint_name)
-            print(joint_id)
+            print('joint name:', joint_name, 'joint_id:', joint_id)
             self.passive_joint_ids.remove(joint_id) # if joint_id belongs to actuator, it should be removed from passive_joint_ids
             self.actuators[actuator_name] = Actuator(self.model, self.data, actuator_id, joint_id)  # VSM
                                                             # joint info should be inside actuator info

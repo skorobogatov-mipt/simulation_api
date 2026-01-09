@@ -7,7 +7,7 @@
             "path_to_xml": "/root/workspace/src/manip_description/mjcf/ur5/ur5e.xml",
             "spawn_position": [0, 0.55, 1],
             "spawn_quat": [0.0, 0.0, 0.0, 1.0],
-            "num_of_robots": 1
+            "num_of_robots": 0
         },
         "piper": {
             "path_to_xml": "/root/workspace/src/manip_description/mjcf/agilex-piper/piper.xml",

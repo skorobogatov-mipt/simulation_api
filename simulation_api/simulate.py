@@ -130,7 +130,7 @@ class Simulation:
                 robot = mjcf.from_path(robot_path)
                 site_name = "attachment_site_" + str(site_index)
                 spawn_position = self.scene_objects["Robots"][robot_name]["spawn_position"]
-                spawn_position[1] += robot_index
+                spawn_position[1] += robot_index # XXX this is dirty
                 spawn_quat = self.scene_objects["Robots"][robot_name]["spawn_quat"]
                 spawn_site = self.arena.worldbody.add(
                     'site',
@@ -140,6 +140,7 @@ class Simulation:
                     group=4 # make it invisible
                 )
                 frame = spawn_site.attach(robot)
+                print('frame before attaching: ', frame)
                 frame.add('freejoint', name='floating_base_joint')
                 site_index += 1
         return site_index
@@ -330,8 +331,8 @@ class Simulation:
             self.gui_step_counter += 1
         if self.render_cameras:
             if self.cam_step_counter > 1.0 / self.timestep / self.cam_fps:
-                self.robots["roki"].step_cameras()
-                self.robots["roki"].step_cameras_masks(self.geom_id)
+                self.robots["piper"].step_cameras()
+                self.robots["piper"].step_cameras_masks(self.geom_id)
                 self.cam_step_counter = 0
             self.cam_step_counter += 1
         self.time += self.timestep
