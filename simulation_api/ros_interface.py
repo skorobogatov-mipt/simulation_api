@@ -41,7 +41,7 @@ class ROSInterface():
         for robot_name in self.simulation.robot_names:
         '''
 
-        self.robot_index = "roki"
+        self.robot_index = "piper"
 
         # messages
         # self.real_time_msg = Float32()
@@ -278,6 +278,7 @@ class ROSInterface():
         self.real_time_factor_publisher.publish(self.real_time_msg)
 
     def get_joint_state_msg(self, robot_name):
+        print('get_joint_state_msg for : ', robot_name)
         positions = []
         velocities = []
         efforts = []
@@ -297,6 +298,7 @@ class ROSInterface():
             # self.simulation.update(joint)
             # position, velocity, forces, applied_torque = self.simulation.get_state(joint)
 
+            print(f'name: {name}, ERR position:{position}')
             positions.append(float(position))
             velocities.append(float(velocity))
             efforts.append(float(applied_torque))
