@@ -1,18 +1,18 @@
 {
     "Scene": {
-        "path_to_xml": "/root/workspace/src/manipulator_description/mjcf/scene.xml"
+        "path_to_xml": "/root/workspace/src/manip_description/mjcf/scene.xml"
     },
     "Robots": {
-        "stellazh": {
-            "path_to_xml": "/root/workspace/src/stellazh-description/mjcf/stellazh.xml",
-            "spawn_position": [1.0, 0.0, 0.8],
-            "spawn_quat": [1.0, 0.0, 0.0, 0.0],
-            "num_of_robots": 0
+        "ur5e": {
+            "path_to_xml": "/root/workspace/src/manip_description/mjcf/ur5/ur5e.xml",
+            "spawn_position": [0, 0.55, 1],
+            "spawn_quat": [0.0, 0.0, 0.0, 1.0],
+            "num_of_robots": 1
         },
-        "roki": {
-            "path_to_xml": "/root/workspace/install/roki2_description/share/roki2_description/mjcf/roki.xml",
-            "spawn_position": [0.0, 0.0, 0.29],
-            "spawn_quat": [1.0, 0.0, 0.0, 1.0],
+        "piper": {
+            "path_to_xml": "/root/workspace/src/manip_description/mjcf/agilex-piper/piper.xml",
+            "spawn_position": [0, 0.55, 1],
+            "spawn_quat": [0.0, 0.0, 0.0, 1.0],
             "num_of_robots": 1
         }
     },
