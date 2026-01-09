@@ -76,6 +76,9 @@ class Simulation:
                                                     }
         self.robot2init_actuator_poses['roki'] = {}
         self.robot2init_actuator_poses['ball'] = {}
+        self.robot2init_actuator_poses['ur5e'] = {}
+        self.robot2init_actuator_poses['piper'] = {}
+
         self.get_robot_elements()
         self.add_robots()
 
@@ -187,7 +190,8 @@ class Simulation:
             sensor_ids, first_sensor_id = self.get_robot_sensor_ids(robot_name, first_sensor_id)
             site_ids, first_site_id = self.get_robot_site_ids(robot_name, first_site_id)
             print(joint_ids, actuator_ids)
-            print(robot_name)
+            print('robot_name: ', robot_name)
+            print('joint ids: ', joint_ids)
             self.robots[robot_name] = Robot(
                 self.model,
                 self.data,
