@@ -140,7 +140,6 @@ class Simulation:
                     group=4 # make it invisible
                 )
                 frame = spawn_site.attach(robot)
-                print('frame before attaching: ', frame)
                 frame.add('freejoint', name='floating_base_joint')
                 site_index += 1
         return site_index
@@ -172,19 +171,22 @@ class Simulation:
         self.get_robot_sensors()
         self.get_robot_sites()
 
-        print(self.robot_names, self.robot2max_joint_id, self.robot2max_ctrl_id, \
-              self.robot2max_camera_id, self.robot2max_sensor_id, self.robot2max_site_id)
+        print('robot names: ', self.robot_names)
+        print('robot 2 max joint id: ', self.robot2max_joint_id)
+        print('robot 2 max ctrl id: ', self.robot2max_ctrl_id)
+        print('robot 2 max camera id: ', self.robot2max_camera_id)
+        print('robot 2 max sensor id: ', self.robot2max_sensor_id)
+        print('robot 2 max site id: ', self.robot2max_site_id)
     def add_robots(self):
         first_joint_id = 0
         first_actuator_id = 0
         first_camera_id = 0
         first_sensor_id = 0
         first_site_id = self.num_robot
-        print(self.robot_names)
+        print('robot names:', self.robot_names)
         for i, robot_name in enumerate(self.robot_names):
             base_link_name = robot_name + '/'
             floating_base_joint_name = base_link_name + 'floating_base_joint/' # standard naming
-            print(floating_base_joint_name)
             joint_ids, first_joint_id = self.get_robot_joint_ids(robot_name, first_joint_id)
             actuator_ids, first_actuator_id = self.get_robot_actuator_ids(robot_name, first_actuator_id)
             camera_ids, first_camera_id = self.get_robot_camera_ids(robot_name, first_camera_id)
@@ -193,6 +195,7 @@ class Simulation:
             print(joint_ids, actuator_ids)
             print('robot_name: ', robot_name)
             print('joint ids: ', joint_ids)
+            print('Creating Robot class...')
             self.robots[robot_name] = Robot(
                 self.model,
                 self.data,

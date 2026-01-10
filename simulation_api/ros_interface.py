@@ -299,7 +299,7 @@ class ROSInterface():
             # self.simulation.update(joint)
             # position, velocity, forces, applied_torque = self.simulation.get_state(joint)
 
-            print(f'name: {name}, ERR position:{position}')
+            # print(f'name: {name}, ERR position:{position}')
             positions.append(float(position))
             velocities.append(float(velocity))
             efforts.append(float(applied_torque))
