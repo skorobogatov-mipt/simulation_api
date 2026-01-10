@@ -55,6 +55,7 @@ class ROSInterface():
         
         self.joint_state_msgs = {}
         for robot_name in self.simulation.robot_names:
+            print(f'creating joint state msg for robot "{robot_name}"')
             self.joint_state_msgs[robot_name] = JointState()
             self.joint_state_msgs[robot_name].header.frame_id = robot_name + "/base_link"
             self.joint_state_msgs[robot_name].name = self.simulation.robots[robot_name].get_actuator_names() + \
