@@ -1,18 +1,18 @@
 {
     "Scene": {
-        "path_to_xml": "/root/workspace/src/manip_description/mjcf/scene.xml"
+        "path_to_xml": "/root/workspace/src/robot_descriptions/mjcf/scene.xml"
     },
     "Robots": {
         "ur5e": {
-            "path_to_xml": "/root/workspace/src/manip_description/mjcf/ur5/ur5e.xml",
+            "path_to_xml": "/root/workspace/src/robot_descriptions/mjcf/ur5/ur5e.xml",
             "spawn_position": [0, 0.55, 1],
             "spawn_quat": [0.0, 0.0, 0.0, 1.0],
             "num_of_robots": 0
         },
         "piper": {
-            "path_to_xml": "/root/workspace/src/manip_description/mjcf/agilex-piper/piper.xml",
-            "spawn_position": [0, 0.55, 1],
-            "spawn_quat": [0.0, 0.0, 0.0, 1.0],
+            "path_to_xml": "/root/workspace/src/robot_descriptions/mjcf/agilex-piper/piper_on_table.xml",
+            "spawn_position": [0, -0.55, 0.0],
+            "spawn_quat": [1.0, 0.0, 0.0, 1.0],
             "num_of_robots": 1
         }
     },
