@@ -279,7 +279,6 @@ class ROSInterface():
         self.real_time_factor_publisher.publish(self.real_time_msg)
 
     def get_joint_state_msg(self, robot_name):
-        print('get_joint_state_msg for : ', robot_name)
         positions = []
         velocities = []
         efforts = []

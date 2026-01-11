@@ -28,6 +28,12 @@
             "spawn_position": [0.0, 0.0, 0.8],
             "spawn_quat": [1.0, 0.0, 0.0, 0.0],
             "num_of_objects": 0
+        },
+        "box": {
+            "path_to_xml": "/root/workspace/src/object_descriptions/mjcf/box.xml",
+            "spawn_position": [0.0, 0.0, 1.2],
+            "spawn_quat": [1.0, 0.0, 0.0, 0.0],
+            "num_of_objects": 1
         }
     }
 }

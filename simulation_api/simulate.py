@@ -76,6 +76,7 @@ class Simulation:
                                                     }
         self.robot2init_actuator_poses['roki'] = {}
         self.robot2init_actuator_poses['ball'] = {}
+        self.robot2init_actuator_poses['box'] = {}
         self.robot2init_actuator_poses['ur5e'] = {}
         self.robot2init_actuator_poses['piper'] = {}
         self.robot2init_actuator_poses['conveyor'] = {}
