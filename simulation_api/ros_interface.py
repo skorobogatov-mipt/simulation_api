@@ -157,8 +157,7 @@ class ROSInterface():
         self.simulation_state_i = 0
         
         # publisher
-        self.left_foot_pressure_publisher =
-        self.node.create_publisher(
+        self.left_foot_pressure_publisher = self.node.create_publisher(
             FootPressure, self.namespace +
             "foot_pressure_left/raw", 
             1
