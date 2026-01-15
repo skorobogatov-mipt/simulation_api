@@ -134,9 +134,12 @@ class ROSInterface():
             lateral_friction=self.node.get_parameter("lateral_friction").get_parameter_value().double_value,
             spinning_friction=self.node.get_parameter("spinning_friction").get_parameter_value().double_value,
             rolling_friction=self.node.get_parameter("rolling_friction").get_parameter_value().double_value,
-            restitution=self.node.get_parameter("restitution").get_parameter_value().double_value)
-        self.simulation.set_filter_params(self.node.get_parameter("cutoff").get_parameter_value().integer_value,
-                                          self.node.get_parameter("order").get_parameter_value().integer_value)
+            restitution=self.node.get_parameter("restitution").get_parameter_value().double_value
+        )
+        self.simulation.set_filter_params(
+                self.node.get_parameter("cutoff").get_parameter_value().integer_value,
+                self.node.get_parameter("order").get_parameter_value().integer_value
+        )
 
         # create publisher to "/roki/to_websocket" Topic. Data: [...], [...]
         self.sim_state_fps = 30
@@ -145,29 +148,44 @@ class ROSInterface():
             SimulationState,
             simulation_state_topic,
             10,
-            )
+        )
         simulation_state_timer_period = 1 / self.sim_state_fps  # seconds
         self.simulation_state_timer = self.node.create_timer(
             simulation_state_timer_period, 
             self.simulation_state_publisher_callback,
-            )
+        )
         self.simulation_state_i = 0
         
         # publisher
-        self.left_foot_pressure_publisher = self.node.create_publisher(FootPressure,
-                                                                       self.namespace + "foot_pressure_left/raw", 1)
-        self.right_foot_pressure_publisher = self.node.create_publisher(FootPressure,
-                                                                        self.namespace + "foot_pressure_right/raw", 1)
-        self.left_foot_pressure_publisher_filtered = self.node.create_publisher(FootPressure,
-                                                                                self.namespace + "foot_pressure_left/filtered",
-                                                                                1)
-        self.right_foot_pressure_publisher_filtered = self.node.create_publisher(FootPressure,
-                                                                                 self.namespace + "foot_pressure_right/filtered",
-                                                                                 1)
+        self.left_foot_pressure_publisher =
+        self.node.create_publisher(
+            FootPressure, self.namespace +
+            "foot_pressure_left/raw", 
+            1
+        )
+        self.right_foot_pressure_publisher = self.node.create_publisher(
+            FootPressure,
+            self.namespace + "foot_pressure_right/raw",
+            1
+        )
+        self.left_foot_pressure_publisher_filtered = self.node.create_publisher(
+            FootPressure,
+            self.namespace + "foot_pressure_left/filtered",
+            1
+        )
+        self.right_foot_pressure_publisher_filtered = self.node.create_publisher(
+            FootPressure,
+            self.namespace + "foot_pressure_right/filtered",
+            1
+        )
         # self.joint_publisher = self.node.create_publisher(JointState, self.namespace + "joint_states_parallel", 1)
         self.joint_publishers = {}
         for robot_name in self.simulation.robot_names:
-            self.joint_publishers[robot_name] = self.node.create_publisher(JointState, self.namespace + robot_name + "/joint_states_parallel", 1)
+            self.joint_publishers[robot_name] = self.node.create_publisher(
+                JointState, 
+                self.namespace + robot_name + "/joint_states_parallel", 
+                1
+            )
         
         #self.imu_publisher = self.node.create_publisher(Imu, self.namespace + "imu/data_raw", 1)
 
@@ -181,7 +199,11 @@ class ROSInterface():
         for robot_name in self.simulation.robot_names:
             self.imu_publishers[robot_name] = {}
             for imu_name in self.imu_names[robot_name]:
-                self.imu_publishers[robot_name][imu_name] = self.node.create_publisher(Imu, self.namespace + robot_name + "/" + imu_name + "/data", 1)
+                self.imu_publishers[robot_name][imu_name] = self.node.create_publisher(
+                    Imu, 
+                    self.namespace + robot_name + "/" + imu_name + "/data", 
+                    1
+                )
 
         # self.camera_left_publisher = self.node.create_publisher(Image, self.namespace + "camera_left/raw", 1)
         # self.camera_right_publisher = self.node.create_publisher(Image, self.namespace + "camera_right/raw", 1)
@@ -190,26 +212,42 @@ class ROSInterface():
             self.camera_publishers[robot_name] = {}
             for camera_name in self.camera_names[robot_name]:
                 print(f"camera_publishers[{robot_name}][{camera_name}]")
-                self.camera_publishers[robot_name][camera_name] = self.node.create_publisher(Image, self.namespace + camera_name + "/raw", 1)
+                self.camera_publishers[robot_name][camera_name] = self.node.create_publisher(
+                    Image, 
+                    self.namespace + camera_name + "/raw", 
+                    1
+                )
         
         self.camera_mask_publishers = {}
         for robot_name in self.simulation.robot_names:
             self.camera_mask_publishers[robot_name] = {}
             for camera_name in self.camera_names[robot_name]:
                 print(f"camera_mask_publishers[{robot_name}][{camera_name}]")
-                self.camera_mask_publishers[robot_name][camera_name] = self.node.create_publisher(Image, self.namespace + camera_name + "/true_mask", 1)
+                self.camera_mask_publishers[robot_name][camera_name] = self.node.create_publisher(
+                    Image, 
+                    self.namespace + camera_name + "/true_mask", 
+                    1
+                )
 
         self.is_masks_available = False
         self.mask_id = 3
 
         self.clock_publisher = self.node.create_publisher(Clock, self.namespace + "clock", 1)
-        self.real_time_factor_publisher = self.node.create_publisher(Float32, self.namespace + "real_time_factor", 1)
+        self.real_time_factor_publisher = self.node.create_publisher(
+            Float32, 
+            self.namespace + "real_time_factor", 
+            1
+        )
         
         # self.true_odom_publisher = self.node.create_publisher(Odometry, self.namespace + "true_odom", 1)
 
         self.true_odom_publishers = {}
         for robot_name in self.simulation.robot_names:
-            self.true_odom_publishers[robot_name] = self.node.create_publisher(Odometry, self.namespace + robot_name + "/true_odom", 1)
+            self.true_odom_publishers[robot_name] = self.node.create_publisher(
+                Odometry, 
+                self.namespace + robot_name + "/true_odom", 
+                1
+            )
 
 
         self.cop_l_pub_ = self.node.create_publisher(PointStamped, self.namespace + "cop_l", 1)
@@ -222,28 +260,33 @@ class ROSInterface():
         #                                                            self.joint_goal_cb, 1)
         self.joint_goal_subscribers = {}
         for robot_name in self.simulation.robot_names:
-            self.joint_goal_subscribers[robot_name] = self.node.create_subscription(JointCommand,
-                                                            self.namespace + robot_name + "/DynamixelController_parallel/command",
-                                                            partial(self.joint_goal_cb, robot_name=robot_name),
-                                                            1)
+            self.joint_goal_subscribers[robot_name] = self.node.create_subscription(
+                JointCommand,
+                self.namespace + robot_name + "/DynamixelController_parallel/command",
+                partial(self.joint_goal_cb, robot_name=robot_name),
+                1
+            )
 
         # create publisher to "/roki/frontend_sim_params" Topic. Data: Bool
-        self.reset_subscriber = self.node.create_subscription(Bool,
-                                    self.namespace + "/" + robot_name + "/frontend_sim_params",
-                                    self.reset_cb,
-                                    1,
+        self.reset_subscriber = self.node.create_subscription(
+            Bool,
+            self.namespace + "/" + robot_name + "/frontend_sim_params",
+            self.reset_cb,
+            1,
         )
 
-        self.mask_available_subscriber = self.node.create_subscription(Bool,
-                                    self.namespace + "/" + robot_name + "/checker_start",
-                                    self.mask_available_cb,
-                                    1,
+        self.mask_available_subscriber = self.node.create_subscription(
+            Bool,
+            self.namespace + "/" + robot_name + "/checker_start",
+            self.mask_available_cb,
+            1,
         )
 
-        self.mask_unavailable_subscriber = self.node.create_subscription(Bool,
-                                    self.namespace + "/" + robot_name + "/checker_stop",
-                                    self.mask_unavailable_cb,
-                                    1,
+        self.mask_unavailable_subscriber = self.node.create_subscription(
+            Bool,
+            self.namespace + "/" + robot_name + "/checker_stop",
+            self.mask_unavailable_cb,
+            1,
         )
         
         # CVBridge for cameras
@@ -258,17 +301,21 @@ class ROSInterface():
             # self.publish_foot_pressure()
             self.publish_true_odom(robot_name)
         
-        self.clock_msg.clock = Time(seconds=int(self.simulation.time),
-                                    nanoseconds=self.simulation.time % 1 * 1e9).to_msg()
+        self.clock_msg.clock = Time(
+                seconds=int(self.simulation.time),
+                nanoseconds=self.simulation.time % 1 * 1e9
+        ).to_msg()
         self.clock_publisher.publish(self.clock_msg)
         self.compute_real_time_factor()
 
     def run_simulation(self, duration=None, sleep=0):
         start_time = self.node.get_clock().now().seconds_nanoseconds()[0] + \
                      self.node.get_clock().now().seconds_nanoseconds()[1] / 1e9
-        while rclpy.ok() and (duration is None or (self.node.get_clock().now().seconds_nanoseconds()[0] +
-                                                   self.node.get_clock().now().seconds_nanoseconds()[1] / 1e9)
-                              - start_time < duration):
+        duration_elapsed_or_none = duration is None or (
+                self.node.get_clock().now().seconds_nanoseconds()[0] +
+                self.node.get_clock().now().seconds_nanoseconds()[1] / 1e9
+        ) - start_time < duration
+        while rclpy.ok() and duration_elapsed_or_none:
             self.step()
             time.sleep(sleep)
 
@@ -523,7 +570,7 @@ class ROSInterface():
             # [Sol] The commanded joint positions from walk engine for Stellazh can be a mess of serial and parallel one's
             # So if current simulated model doesn't contain the servo mentioned - just skip it in try/catch
             try:
-                self.simulation.robots[robot_name].actuators[name].set_value(msg.positions[i])                
+                self.simulation.robots[robot_name].actuators[name].set_value(msg.positions[i])
             except KeyError:
                 pass
             i += 1
@@ -531,6 +578,7 @@ class ROSInterface():
 
     def reset_cb(self, msg):
         # self.node.get_logger().info(f"reset: {msg.data}")
+        print('RESETTING')
         if msg.data:
             self.simulation.reset_simulation()
 
