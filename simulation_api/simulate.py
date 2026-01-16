@@ -51,35 +51,30 @@ class Simulation:
         # Example: {stellazh: 10} -> stellazh_sites: 0, ..., 10
         
         self.robot2init_actuator_poses = {} # {stellazh: (np.pi / 4, ..., np.pi / 3)} tuple of initial poses of all actuators of each robot
-        self.robot2init_actuator_poses['stellazh'] = {"RHipRoll": -5,
-                                                    "RThighPitchFront": -30,
-                                                    #"RThighPitchBack": 0,
-                                                    "RShankPitchFront": 30,   
-                                                    #"RShankPitchBack": 0,
-                                                    "RAnkleRoll": -5,
-                                                    "RHipYaw": 0,
-                                                    "LHipRoll": 5,
-                                                    "LThighPitchFront": -30,
-                                                    #"LThighPitchBack": 0,
-                                                    "LShankPitchFront": 30,   
-                                                    #"LShankPitchBack": 0,
-                                                    "LAnkleRoll": 5,
-                                                    "LHipYaw": 0,
-                                                    "LShoulderPitch": 0,
-                                                    "LShoulderRoll": 0,
-                                                    "LElbowPitch": 0,
-                                                    "RShoulderPitch": 0,
-                                                    "RShoulderRoll": 0,
-                                                    "RElbowPitch": 0,
-                                                    "HeadYaw": 0,
-                                                    "HeadPitch": 0                
-                                                    }
-        self.robot2init_actuator_poses['roki'] = {}
-        self.robot2init_actuator_poses['ball'] = {}
-        self.robot2init_actuator_poses['box'] = {}
-        self.robot2init_actuator_poses['ur5e'] = {}
-        self.robot2init_actuator_poses['piper'] = {}
-        self.robot2init_actuator_poses['conveyor'] = {}
+        self.robot2init_actuator_poses['stellazh'] = {
+                "RHipRoll": -5,
+                "RThighPitchFront": -30,
+                #"RThighPitchBack": 0,
+                "RShankPitchFront": 30,
+                #"RShankPitchBack": 0,
+                "RAnkleRoll": -5,
+                "RHipYaw": 0,
+                "LHipRoll": 5,
+                "LThighPitchFront": -30,
+                #"LThighPitchBack": 0,
+                "LShankPitchFront": 30,
+                #"LShankPitchBack": 0,
+                "LAnkleRoll": 5,
+                "LHipYaw": 0,
+                "LShoulderPitch": 0,
+                "LShoulderRoll": 0,
+                "LElbowPitch": 0,
+                "RShoulderPitch": 0,
+                "RShoulderRoll": 0,
+                "RElbowPitch": 0,
+                "HeadYaw": 0,
+                "HeadPitch": 0
+        }
 
         self.get_robot_elements()
         self.add_robots()
@@ -198,6 +193,11 @@ class Simulation:
             print('robot_name: ', robot_name)
             print('joint ids: ', joint_ids)
             print('Creating Robot class...')
+
+            # check if init actuator poses were not added
+            if not robot_name in self.robot2init_actuator_poses.keys():
+                self.robot2init_actuator_poses[robot_name] = {}
+
             self.robots[robot_name] = Robot(
                 self.model,
                 self.data,
@@ -208,7 +208,7 @@ class Simulation:
                 camera_ids,
                 sensor_ids,
                 site_ids,
-                self.robot2init_actuator_poses[robot_name.split('_')[0]],
+                self.robot2init_actuator_poses[robot_name],
             )
 
     def get_robot_names(self):
