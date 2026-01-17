@@ -336,8 +336,8 @@ class Simulation:
             self.gui_step_counter += 1
         if self.render_cameras:
             if self.cam_step_counter > 1.0 / self.timestep / self.cam_fps:
-                self.robots["piper"].step_cameras()
-                self.robots["piper"].step_cameras_masks(self.geom_id)
+                self.robots["conveyor"].step_cameras()
+                self.robots["conveyor"].step_cameras_masks(self.geom_id)
                 self.cam_step_counter = 0
             self.cam_step_counter += 1
         self.time += self.timestep
