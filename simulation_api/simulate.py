@@ -25,7 +25,7 @@ class Simulation:
 
         self.gui = gui
         self.gravity = gravity
-        self.timestep = 0.002
+        self.timestep = 0.0005
         self.gui_fps = 60
         self.gui_step_counter = 0
         self.time = 0
@@ -115,7 +115,7 @@ class Simulation:
         self.physics = mjcf.Physics.from_mjcf_model(self.arena)
         self.model = self.physics.model._model
         self.data = self.physics.data._data
-        self.renderer = mujoco.Renderer(self.model)
+        self.renderer = mujoco.Renderer(self.model, height=1080, width=1920)
         mujoco.mj_saveLastXML("output.xml", self.model)
         if self.gravity:
            self.model.opt.gravity = (0, 0, -9.81)

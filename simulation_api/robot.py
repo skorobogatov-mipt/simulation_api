@@ -11,8 +11,20 @@ import copy
 from transforms3d.euler import mat2euler, euler2mat
 
 class Robot:
-    def __init__(self, model, data, renderer, base_link_name, floating_base_joint_name, joint_ids, actuator_ids, camera_ids, sensor_ids,
-                                                        site_ids, initial_actuator_positions):
+    def __init__(
+            self,
+            model,
+            data,
+            renderer,
+            base_link_name,
+            floating_base_joint_name,
+            joint_ids,
+            actuator_ids,
+            camera_ids,
+            sensor_ids,
+            site_ids,
+            initial_actuator_positions
+    ):
         self.model = model
         self.data = data
         self.renderer = renderer

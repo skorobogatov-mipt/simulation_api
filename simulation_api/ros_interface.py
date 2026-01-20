@@ -433,12 +433,12 @@ class ROSInterface():
         if self.simulation.time - self.last_image_publish_time[robot_name] > 1 / self.image_publish_rate[robot_name]:
             image_success, image_msgs = self.get_image_msgs(robot_name)
             # HARDCODE GEOM_ID
-            mask_success, mask_msgs = self.get_image_masks_msgs(robot_name, 3)
+            # mask_success, mask_msgs = self.get_image_masks_msgs(robot_name, 3)
             for i, camera_name in enumerate(self.camera_names[robot_name]):
                 if image_success[i]:
                     self.camera_publishers[robot_name][camera_name].publish(image_msgs[camera_name])
-                if mask_success[i] and self.is_masks_available:
-                    self.camera_mask_publishers[robot_name][camera_name].publish(mask_msgs[camera_name])
+                # if mask_success[i] and self.is_masks_available:
+                #     self.camera_mask_publishers[robot_name][camera_name].publish(mask_msgs[camera_name])
             self.last_image_publish_time[robot_name] = self.simulation.time
             
     def publish_imu(self, robot_name):
