@@ -23,21 +23,15 @@
         }
     },
     "Objects": {
-        "ball": {
-            "path_to_xml": "/root/workspace/src/roki2_description/roki2_description/mjcf/ball.xml",
-            "spawn_position": [0.0, 0.0, 0.8],
+        "container1" : {
+            "path_to_xml": "/root/workspace/src/object_descriptions/mjcf/container.xml",
+            "spawn_position": [-0.6, -0.5, 0.3],
             "spawn_quat": [1.0, 0.0, 0.0, 0.0],
-            "num_of_objects": 0
-        },
-        "box": {
-            "path_to_xml": "/root/workspace/src/object_descriptions/mjcf/box.xml",
-            "spawn_position": [0.0, 0.0, 1.1],
-            "spawn_quat": [1.0, 0.0, 0.0, 0.0],
-            "num_of_objects": 0
+            "num_of_objects": 1
         },
         "cylinder1": {
             "path_to_xml": "/root/workspace/src/object_descriptions/mjcf/generated_cylinders/cylinder_thin_average_rgb222.xml",
-            "spawn_position": [0.2, 0.1, 1.12],
+            "spawn_position": [0.3, 0.1, 1.12],
             "spawn_quat": [1.0, 0.0, 0.0, 0.0],
             "num_of_objects": 1
         },
@@ -49,25 +43,37 @@
         },
         "cylinder3": {
             "path_to_xml": "/root/workspace/src/object_descriptions/mjcf/generated_cylinders/cylinder_GIRTHY_long_rgb222.xml",
-            "spawn_position": [0.6, -0.1, 1.1],
+            "spawn_position": [0.5, -0.1, 1.1],
             "spawn_quat": [1.0, 0.0, 0.0, 0.0],
             "num_of_objects": 1
         },
         "cylinder4": {
             "path_to_xml": "/root/workspace/src/object_descriptions/mjcf/generated_cylinders/cylinder_thin_short_rgb222.xml",
-            "spawn_position": [0.75, 0.0, 1.12],
+            "spawn_position": [0.65, 0.0, 1.12],
             "spawn_quat": [1.0, 0.0, 0.0, 0.0],
             "num_of_objects": 1
         },
         "cylinder5": {
             "path_to_xml": "/root/workspace/src/object_descriptions/mjcf/generated_cylinders/cylinder_GIRTHY_long_rgb201.xml",
-            "spawn_position": [0.9, 0.0, 1.12],
+            "spawn_position": [0.75, 0.0, 1.12],
             "spawn_quat": [1.0, 0.0, 0.0, 0.0],
             "num_of_objects": 1
         },
         "cylinder5": {
             "path_to_xml": "/root/workspace/src/object_descriptions/mjcf/generated_cylinders/cylinder_thick_long_rgb111.xml",
-            "spawn_position": [0.1, 0.0, 1.12],
+            "spawn_position": [0.85, 0.0, 1.12],
+            "spawn_quat": [1.0, 0.0, 0.0, 0.0],
+            "num_of_objects": 1
+        },
+        "box1": {
+            "path_to_xml": "/root/workspace/src/object_descriptions/mjcf/generated_boxes/box_small_id1_rgb122.xml",
+            "spawn_position": [1.0, 0.0, 1.1],
+            "spawn_quat": [1.0, 0.0, 0.0, 0.0],
+            "num_of_objects": 1
+        },
+        "box2": {
+            "path_to_xml": "/root/workspace/src/object_descriptions/mjcf/generated_boxes/box_big_id1_rgb222.xml",
+            "spawn_position": [0.0, 0.1, 1.1],
             "spawn_quat": [1.0, 0.0, 0.0, 0.0],
             "num_of_objects": 1
         }
