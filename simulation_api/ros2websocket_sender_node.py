@@ -24,8 +24,9 @@ logging.basicConfig(filename='ros2ws_sender.log',
 logger = logging.getLogger(__name__)
 
 async def server():
+    base_url = os.getenv('BASE_RUNNING_URL')
     requests.post(
-            url=f'{os.getenv('BASE_RUNNING_URL')}/api/v2/sessions/pod/status_update',
+            url=base_url + '/api/v2/sessions/pod/status_update',
             data={
                 'pod_name' : os.getenv('POD_NAME'),
                 'ready_ports' : [8755, 8775],
