@@ -4,6 +4,8 @@ import websockets
 import asyncio
 import json
 import logging
+import requests
+import os
 
 from websockets.server import serve
 from websockets import ConnectionClosedOK
@@ -22,6 +24,14 @@ logging.basicConfig(filename='ros2ws_sender.log',
 logger = logging.getLogger(__name__)
 
 async def server():
+    requests.post(
+            url=f'{os.getenv('BASE_RUNNING_URL')}/api/v2/sessions/pod/status_update',
+            data={
+                'pod_name' : os.getenv('POD_NAME'),
+                'ready_ports' : [8755, 8775],
+                'required_ports' : [8755, 8775]
+            }
+    )
     async with serve(send_to_websocket, '0.0.0.0', 8775, ping_interval=None):
         await asyncio.Future()  # run forever
 
